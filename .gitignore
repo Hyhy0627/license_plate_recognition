@@ -74,8 +74,8 @@ test_system.py
 /external/
 /models/video/
 /frontend/.next-benchmark/
-/benchmark/test-results/
-/benchmark/playwright-report/
+/tests/benchmark/test-results/
+/tests/benchmark/playwright-report/
 
 # Local caches and generated repository inventories
 .pytest_cache/

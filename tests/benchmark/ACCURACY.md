@@ -118,6 +118,6 @@ Các ca gồm: TP/FP/FN, box trùng, AP bị giảm khi FP có confidence cao, b
 
 ## Trạng thái số liệu
 
-Số đo ngày 19/11/2026 nằm trong [báo cáo giai đoạn 5](../docs/results/evaluation.md), gồm toàn bộ 40 fixture tổng hợp, một nhóm nhỏ ảnh web có nhãn sẵn và trạng thái gateway cloud. Xem [kết quả kiểm tra tài liệu](../docs/results/documentation_sync.md) để phân biệt kết quả lịch sử với phép đo mới.
+Số đo ngày 19/11/2026 nằm trong [báo cáo giai đoạn 5](../../docs/results/evaluation.md), gồm toàn bộ 40 fixture tổng hợp, một nhóm nhỏ ảnh web có nhãn sẵn và trạng thái gateway cloud. Xem [kết quả kiểm tra tài liệu](../../docs/results/documentation_sync.md) để phân biệt kết quả lịch sử với phép đo mới.
 
-Giai đoạn 4 có smoke benchmark trước–sau trên 2 ảnh tổng hợp để đối chiếu khi chuyển module; đây không phải nghiệm thu toàn bộ tập dữ liệu. Xem [bằng chứng](../docs/results/service_refactor.md).
+Giai đoạn 4 có smoke benchmark trước–sau trên 2 ảnh tổng hợp để đối chiếu khi chuyển module; đây không phải nghiệm thu toàn bộ tập dữ liệu. Xem [bằng chứng](../../docs/results/service_refactor.md).

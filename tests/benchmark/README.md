@@ -8,17 +8,17 @@ trình duyệt Edge headless, kiểm tra frontend và phép đo model thật tù
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 npm --prefix frontend ci
-npm --prefix benchmark ci
+npm --prefix tests/benchmark ci
 .\venv\Scripts\python.exe scripts/benchmark_all.py
 ```
 
 Runner mặc định chọn Edge; trình duyệt và dependency benchmark cần được chuẩn bị riêng trên máy chạy. Để dùng Chromium của Playwright:
 
 ```powershell
-cd benchmark
+cd tests/benchmark
 npx playwright install chromium
 $env:BENCHMARK_BROWSER="chromium"
-cd ..
+cd ../..
 ```
 
 Chỉ chạy test Python, TypeScript và ESLint (bỏ trình duyệt):
@@ -119,9 +119,31 @@ Chạy riêng một ca để tái hiện lỗi:
 
 ```powershell
 .\venv\Scripts\python.exe -m pytest tests/test_user_workflows.py -v
-npm --prefix benchmark test -- --grep "video auto analysis"
-npm --prefix benchmark exec -- playwright show-report "../data/benchmarks/browser_latest/browser"
+npm --prefix tests/benchmark test -- --grep "first visit benchmark"
+npm --prefix tests/benchmark test -- --grep "video auto analysis"
+npm --prefix tests/benchmark exec -- playwright show-report "../../data/benchmarks/browser_latest/browser"
 ```
+
+Ca `first visit benchmark` mô phỏng người dùng mới mở `/`, được chuyển đến
+đăng nhập, đăng ký, tải ảnh, xem bản ghi vừa tạo trong lịch sử, tải video rồi
+đăng xuất.
+Attachment `first-visit-timings` ghi thời gian từng chặng bằng mili giây, bao gồm
+điều hướng và assertion. API được giả lập như các ca UI khác, nên số này đo luồng
+trình duyệt trên máy chạy, không đo backend hoặc tốc độ nhận diện AI thật.
+
+Để kiểm tra giao diện khi phản hồi API video chậm, đặt độ trễ giả lập cho mỗi
+request tạo job và truy vấn job (ví dụ 1.500 ms):
+
+```powershell
+$env:BENCHMARK_VIDEO_API_LATENCY_MS="1500"
+npm --prefix tests/benchmark test -- --grep "first visit benchmark" --headed
+Remove-Item Env:BENCHMARK_VIDEO_API_LATENCY_MS
+```
+
+Báo cáo ghi `simulatedVideoApiLatencyMs` để phân biệt lượt chạy. Cách này kiểm tra
+trạng thái chờ của UI; không mô phỏng băng thông upload, phát video, backend hay
+độ trễ mạng thực. Muốn đo các yếu tố đó cần chạy backend/model thật qua đường
+mạng cần đánh giá với video hợp lệ.
 
 ## Công cụ đánh giá
 
@@ -137,4 +159,4 @@ Các công cụ này không cần thiết để khởi động ứng dụng.
 
 ## Trạng thái kết quả
 
-Tài liệu này mô tả cách chạy và phạm vi assertion, không chứng nhận tất cả kịch bản hiện đã đạt. Kết quả theo lần chạy được ghi tại [docs/results/documentation_sync.md](../docs/results/documentation_sync.md). Số test phụ thuộc phiên bản code; không cố định một số lượng trong hướng dẫn. Production build cần chạy riêng bằng `npm --prefix frontend run build`.
+Tài liệu này mô tả cách chạy và phạm vi assertion, không chứng nhận tất cả kịch bản hiện đã đạt. Kết quả theo lần chạy được ghi tại [docs/results/documentation_sync.md](../../docs/results/documentation_sync.md). Số test phụ thuộc phiên bản code; không cố định một số lượng trong hướng dẫn. Production build cần chạy riêng bằng `npm --prefix frontend run build`.

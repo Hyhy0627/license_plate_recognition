@@ -1,11 +1,21 @@
 """Keep frame evidence for readable plates whose vehicle wasn't tracked."""
 
 from collections import defaultdict
+import re
 
 from src.core.ocr.postprocessor import PlatePostprocessor
 
 
 class UnassignedPlates:
+    VIRTUAL_VEHICLE_TYPE = "Xe máy (Ước lượng)"
+    UNKNOWN_VEHICLE_TYPE = "Phương tiện (Ước lượng)"
+
+    @classmethod
+    def _vehicle_type_for_plate(cls, number):
+        if re.match(r"^[0-9]{2}-(?:[A-Z][0-9]|MD[0-9]) ", number):
+            return cls.VIRTUAL_VEHICLE_TYPE
+        return cls.UNKNOWN_VEHICLE_TYPE
+
     def __init__(self):
         self.sightings = defaultdict(list)
         self.last_seen = float("-inf")
@@ -45,14 +55,17 @@ class UnassignedPlates:
             for seq in sequences:
                 if len(seq) < 2:
                     continue
+                vehicle_type = self._vehicle_type_for_plate(number)
                 tracks.append({
-                    "track_id": next_id, "vehicle_type": "Biển số", "first_seen": seq[0][0],
+                    "track_id": next_id, "vehicle_type": vehicle_type,
+                    "virtual": True, "first_seen": seq[0][0],
                     "last_seen": seq[-1][0], "plate_number": number,
                     "plate_confidence": round(max(read[2] for read in seq), 3),
                     "plate_observations": len(seq), "plate_candidates": [number], "plate_status": "confirmed",
                 })
                 for second, bbox, _ in seq:
                     frame_at[second]["vehicles"].append({
-                        "track_id": next_id, "vehicle_type": "Biển số", "bbox": bbox,
+                        "track_id": next_id, "vehicle_type": vehicle_type,
+                        "bbox": bbox,
                     })
                 next_id += 1

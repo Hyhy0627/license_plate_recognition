@@ -21,8 +21,8 @@ Ngày thực hiện: **19/11/2026**, Asia/Bangkok. Phạm vi là bộ hướng d
 | `PROJECT_STRUCTURE.md` tại thời điểm rà soát | Kiến trúc, module, OpenAPI và ORM. Các mục này hiện nằm trong [README gốc](../../README.md) |
 | [frontend/README.md](../../frontend/README.md) | API URL, cookie và kiểm tra frontend |
 | [tests/TESTING.md](../../tests/TESTING.md) | Lệnh/phạm vi kiểm thử |
-| [benchmark/README.md](../../benchmark/README.md) | Runner chức năng và ranh giới phép đo |
-| [benchmark/ACCURACY.md](../../benchmark/ACCURACY.md) | Benchmark ảnh local có nhãn |
+| [tests/benchmark/README.md](../../tests/benchmark/README.md) | Runner chức năng và ranh giới phép đo |
+| [tests/benchmark/ACCURACY.md](../../tests/benchmark/ACCURACY.md) | Benchmark ảnh local có nhãn |
 | [models/weights_readme.txt](../../models/weights_readme.txt) | Trọng số bắt buộc/tùy chọn và cách cài |
 | [data/README.md](../data.md) | Fixture, dữ liệu runtime và giới hạn ignore hiện tại |
 | [notebooks/README.md](../../notebooks/README.md) | Điều kiện thực thi và bằng chứng lịch sử |

@@ -14,7 +14,7 @@
 .ps-skyline::after { content: ''; position: absolute; inset: 0; opacity: .55; background: repeating-linear-gradient(90deg, transparent 0 23px, #f4b77d 23px 27px, transparent 27px 49px), repeating-linear-gradient(0deg, transparent 0 17px, #f4b77d 17px 21px, transparent 21px 37px); mask-image: linear-gradient(180deg, transparent 32%, #000 34%); }
 .ps-skyline-near { bottom: 25%; height: 34%; opacity: .95; background: #102738; transform: scaleX(-1); }
 .ps-road { position: absolute; inset: 74% 0 0; background: linear-gradient(#273b4b, #101d2a); border-top: 5px solid #658a94; }
-.ps-road::before { content: ''; position: absolute; top: 45%; left: -100%; width: 200%; height: 5px; background: repeating-linear-gradient(90deg, #b7a696 0 55px, transparent 55px 115px); animation: ps-road-move 1.3s linear infinite; }
+.ps-road::before { content: ''; position: absolute; top: 45%; left: 0; width: 100%; height: 5px; background: repeating-linear-gradient(90deg, #b7a696 0 55px, transparent 55px 115px); animation: ps-road-move 1.3s linear infinite; }
 .ps-road-glow { position: absolute; z-index: 1; left: 15%; right: 9%; bottom: 13%; height: 8%; background: #35c6d92d; filter: blur(18px); }
 .ps-car-unit { position: absolute; z-index: 3; width: clamp(260px, 38vw, 560px); max-width: 90%; left: 49%; bottom: 12%; transform: translateX(-50%); animation: ps-car-idle 3s ease-in-out infinite; }
 .ps-car-unit > img { width: 100%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 10px 0 #081522aa); }
@@ -54,7 +54,7 @@
 .ps-privacy-note { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 23px; padding-top: 20px; border-top: 1px solid #283B4E; color: #8B9CAE; font-size: 11px; line-height: 1.45; }
 
 @keyframes ps-car-idle { 50% { transform: translate(-49%, -3px); } }
-@keyframes ps-road-move { to { transform: translateX(115px); } }
+@keyframes ps-road-move { to { background-position-x: -115px; } }
 @keyframes ps-scan-blink { 50% { opacity: .48; } }
 
 @media (max-width: 767px) {

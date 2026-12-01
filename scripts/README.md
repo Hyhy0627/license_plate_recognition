@@ -8,10 +8,10 @@ Chạy từ thư mục gốc repository bằng Python trong `venv`. Các script 
 | `setup_video_models.py` | Lệnh cũ để cài nhóm detector biển và OCR video | [Model](../models/weights_readme.txt) |
 | `seed_user.py` | Tạo một tài khoản khi được gọi chủ động, đọc biến môi trường và giữ nguyên tài khoản đã có | [Tài khoản/secret](../docs/security.md) |
 | `setup_ocr.py` | Cài EasyOCR dòng tùy chọn | [Model](../models/weights_readme.txt) |
-| `benchmark.py` | Đánh giá ảnh có nhãn hoặc so sánh throughput HTTP với `--api-throughput` | [Độ chính xác](../benchmark/ACCURACY.md) |
+| `benchmark.py` | Đánh giá ảnh có nhãn hoặc so sánh throughput HTTP với `--api-throughput` | [Độ chính xác](../tests/benchmark/ACCURACY.md) |
 | `benchmark_video.py` | Đo một video với engine/mode được chỉ định | [Video](../docs/video_onnx.md) |
-| `benchmark_user_workflows.py` | Đo thao tác API với model thật, dữ liệu riêng | [Benchmark](../benchmark/README.md) |
-| `benchmark_all.py` | Điều phối test/static checks/browser/model thật tùy chọn | [Benchmark](../benchmark/README.md) |
+| `benchmark_user_workflows.py` | Đo thao tác API với model thật, dữ liệu riêng | [Benchmark](../tests/benchmark/README.md) |
+| `benchmark_all.py` | Điều phối test/static checks/browser/model thật tùy chọn | [Benchmark](../tests/benchmark/README.md) |
 | `check_regression.py` | So sánh nhận diện trên manifest cố định | [Kiểm thử](../tests/TESTING.md) |
 | `run_notebooks.py` | Kiểm tra định dạng hoặc thực thi bản sao notebook | [Notebook](../notebooks/README.md) |
 

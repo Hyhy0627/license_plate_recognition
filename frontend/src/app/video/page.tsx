@@ -41,9 +41,7 @@ export default function VideoPage() {
 
 function VideoWorkspace() {
   const [file, setFile] = useState<File | null>(null);
-  const [mode, setMode] = useState<"fast" | "detailed" | "combined">("fast");
   const [showAllTracks, setShowAllTracks] = useState(false);
-  const [pastJobs, setPastJobs] = useState<Array<{ id: string; filename: string; mode: string; status: string }>>([]);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [videoDimensions, setVideoDimensions] = useState<{ width: number; height: number } | null>(null);
   const [job, setJob] = useState<VideoJob | null>(null);
@@ -63,11 +61,6 @@ function VideoWorkspace() {
   const frame = result ? nearestFrame(result, currentTime) : null;
 
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
-  useEffect(() => {
-    void apiFetch("/api/video-tracking/jobs?page_size=20").then(async response => {
-      if (response.ok) setPastJobs((await response.json()).items ?? []);
-    }).catch(() => {});
-  }, [job?.status]);
   useEffect(() => {
     if (!job?.id || !["queued", "running"].includes(job.status)) return;
     let cancelled = false;
@@ -105,7 +98,7 @@ function VideoWorkspace() {
     setUploading(true); setError(""); setJob(null);
     try {
       const form = new FormData(); form.append("file", videoFile);
-      const response = await apiFetch(`/api/video-tracking/jobs?mode=${mode}`, { method: "POST", body: form });
+      const response = await apiFetch("/api/video-tracking/jobs", { method: "POST", body: form });
       if (!response.ok) throw new Error(await apiError(response, "Không tải được video lên máy chủ."));
       setJob(await response.json());
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Không kết nối được máy chủ."); }
@@ -125,7 +118,7 @@ function VideoWorkspace() {
   function trackButton(track: VehicleTrack) {
     return <button key={track.track_id} type="button" className={`video-track ${selectedTrack === track.track_id ? "selected" : ""}`} onClick={() => seekTo(track.first_seen, track.track_id)}>
       <span className="video-track-id">#{track.track_id}</span>
-      <span className="video-track-main"><strong>{track.plate_number}</strong><small>{track.vehicle_type} · {formatTime(track.first_seen)}–{formatTime(track.last_seen)}</small>
+      <span className="video-track-main"><strong>{track.plate_number || "Chưa đọc được biển"}</strong><small>{track.vehicle_type} · {formatTime(track.first_seen)}–{formatTime(track.last_seen)}</small>
         {track.plate_status === "confirmed" && <small className="video-plate-state">Nhiều lượt đọc khớp</small>}
         {track.plate_status === "tentative" && <small className="video-plate-state">Cần đối chiếu hình ảnh</small>}
         {track.plate_status === "needs_review" && <small className="video-plate-state warning">Các lượt đọc khác nhau: {track.plate_candidates?.join(" / ")}</small>}
@@ -152,10 +145,6 @@ function VideoWorkspace() {
             {result && <VideoAnnotations videoRef={videoRef} result={result} frame={frame} selectedTrack={selectedTrack} />}
           </div> : <div className="video-empty"><div className="video-empty-icon"><Play size={34} aria-hidden="true" /></div><strong>Chưa chọn video</strong><p>Chọn video để tự động bắt đầu phân tích.</p></div>}
         </div>
-        <label className="video-combined-note" htmlFor="video-mode">Chế độ xử lý</label>
-        <select id="video-mode" value={mode} onChange={event => setMode(event.target.value as typeof mode)} disabled={uploading || job?.status === "running" || job?.status === "queued"} className="mb-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500">
-          <option value="fast">Nhanh · OCR cục bộ</option><option value="detailed">Chi tiết</option><option value="combined">Kết hợp</option>
-        </select>
         <div className="video-actions">
           <input ref={inputRef} type="file" accept=".mp4,.mov,.avi,.webm,video/*" className="sr-only" onChange={chooseFile} aria-label="Chọn video giao thông" />
           <button type="button" className="video-select" onClick={() => inputRef.current?.click()} disabled={uploading || job?.status === "running" || job?.status === "queued"}><Upload size={17} aria-hidden="true" /> {file ? "Đổi video" : "Chọn video"}</button>
@@ -175,14 +164,13 @@ function VideoWorkspace() {
           {result.processing_seconds !== undefined && <p className="video-result-note">Hoàn tất phân tích trong {result.processing_seconds.toFixed(1)} giây.</p>}
           <div className="video-stats"><div><strong>{result.tracks.length}</strong><span>{showAllTracks ? "ID theo vết" : "ID có biển số"}</span></div><div><strong>{formatTime(result.duration)}</strong><span>Thời lượng</span></div></div>
           {result.tracks.length ? <div className="video-track-list">{result.tracks.map(trackButton)}</div>
-            : <p className="video-results-empty">Chưa đọc được biển số nào trong video này. Hãy thử video có biển số rõ hơn.</p>}
+            : <p className="video-results-empty">{showAllTracks ? "Chưa theo vết được phương tiện nào trong video này." : "Chưa đọc được biển số nào trong video này. Hãy thử video có biển số rõ hơn."}</p>}
           {result.ninerouter?.status === "available" && <p className="video-result-note">9Router đã kiểm tra {result.ninerouter.attempts} ID chưa đọc được và đọc thêm {result.ninerouter.recognized} biển.</p>}
           {result.ninerouter?.status === "unavailable" && <p className="video-result-note">9Router chưa kết nối; video chỉ dùng OCR cục bộ.</p>}
           {result.ninerouter?.status === "disabled" && <p className="video-result-note">9Router chưa được bật trong cấu hình OCR.</p>}
           {result.ninerouter?.status === "error" && <p className="video-result-note">9Router đã thử {result.ninerouter.attempts} ID nhưng gặp lỗi kết nối hoặc hết thời gian chờ.</p>}
           <p className="video-result-note">Một xe có thể mang nhiều ID khi camera di chuyển. Biển đọc được cần đối chiếu với hình ảnh gốc trước khi sử dụng.</p>
         </> : <div className="video-results-empty"><ScanLine size={36} aria-hidden="true" /><strong>Kết quả sẽ xuất hiện ở đây</strong><p>Sau khi phân tích, chọn một xe trong danh sách để chuyển đến thời điểm xe xuất hiện.</p></div>}
-        {pastJobs.length > 0 && <section aria-label="Lịch sử video" className="video-result-note"><strong>Video đã xử lý</strong><div className="mt-2 flex flex-wrap gap-2">{pastJobs.map(past => <button key={past.id} type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500" onClick={async () => { const response = await apiFetch(`/api/video-tracking/jobs/${past.id}`); if (response.ok) setJob(await response.json()); }} >{past.filename} · {past.status}</button>)}</div></section>}
       </aside>
     </div>
   </div>;

@@ -4,6 +4,7 @@ const path = require('node:path');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a11sAAAAASUVORK5CYII=', 'base64');
 const image = { name: 'plate.png', mimeType: 'image/png', buffer: png };
 const video = { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('controlled-invalid-video') };
+const videoApiLatencyMs = Number(process.env.BENCHMARK_VIDEO_API_LATENCY_MS || 0);
 function mixedVideoResult() {
   const tracks = [
     { track_id: 1, plate_number: '30A-123.45', plate_status: 'tentative' },
@@ -27,11 +28,13 @@ test.afterEach(async ({ page }) => {
 });
 
 // Every API/static request is intercepted: these tests never write the user's database.
-async function backend(page, authenticated = true) {
+async function backend(page, authenticated = true, freshUser = false) {
   const state = { authenticated, imageCalls: 0, videoCalls: 0, imageError: false, videoFailure: false, historyError: false, polls: 0, videoResult: mixedVideoResult() };
   const user = { id: 1, name: 'Benchmark User', email: 'benchmark@example.com' };
-  const records = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, plate_number: `30A-${String(12345 + i).slice(0, 3)}.${String(12345 + i).slice(3)}`,
+  const records = freshUser ? [] : Array.from({ length: 25 }, (_, i) => ({ id: i + 1, plate_number: `30A-${String(12345 + i).slice(0, 3)}.${String(12345 + i).slice(3)}`,
     confidence: .95, plate_type: 'one_line', created_at: '2026-11-19 10:00:00', cropped_plate_url: '/static/cropped_plates/test.png' }));
+  await page.route('http://127.0.0.1:18000/', route => route.fulfill({ json: { status: 'online' },
+    headers: { 'access-control-allow-origin': '*' } }));
   for (const path of ['cropped_plates', 'final_results']) {
     await page.route(`**/static/${path}/**`, route => route.fulfill({ body: png, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }));
   }
@@ -53,6 +56,8 @@ async function backend(page, authenticated = true) {
     if (p.endsWith('/detect')) {
       state.imageCalls++;
       if (state.imageError) return reply({ detail: 'Không xử lý được ảnh thử nghiệm.' }, 500);
+      if (freshUser) records.push({ id: records.length + 1, plate_number: '30A-123.45', confidence: .95,
+        plate_type: 'one_line', created_at: '2026-11-19 10:00:00', cropped_plate_url: '/static/cropped_plates/test.png' });
       return reply({ success: true, total_detected: 2, processing_time_ms: 123, cloud_attempts: 0, warnings: [],
         results: ['30A-123.45', '51B-053.49'].map(plate_number => ({ plate_number, confidence: .95, plate_type: 'one_line', bbox: [0, 0, 1, 1],
           is_valid_format: true, engine_used: 'local_yolo', cropped_image_url: '/static/cropped_plates/test.png', annotated_image_url: '/static/final_results/test.png' })) });
@@ -66,11 +71,13 @@ async function backend(page, authenticated = true) {
     }
     if (p.endsWith('/jobs') && request.method() === 'POST') {
       state.videoCalls++; state.polls = 0;
+      if (videoApiLatencyMs > 0) await new Promise(resolve => setTimeout(resolve, videoApiLatencyMs));
       return reply({ id: 'controlled-job', status: 'queued', progress: 0 }, 202);
     }
     if (p.endsWith('/media')) return route.fulfill({ body: video.buffer, contentType: 'video/mp4' });
     if (p.includes('/jobs/')) {
       state.polls++;
+      if (videoApiLatencyMs > 0) await new Promise(resolve => setTimeout(resolve, videoApiLatencyMs));
       if (state.videoFailure) return reply({ id: 'controlled-job', status: 'failed', progress: 0, error: 'Không đọc được video thử nghiệm.' });
       if (state.polls === 1) return reply({ id: 'controlled-job', status: 'running', progress: 50 });
       return reply({ id: 'controlled-job', status: 'completed', progress: 100, result: state.videoResult });
@@ -79,6 +86,64 @@ async function backend(page, authenticated = true) {
   });
   return state;
 }
+
+test('first visit benchmark: register, recognize image and video, view history and logout', async ({ page }) => {
+  const state = await backend(page, false, true);
+  const timings = {};
+  const measure = async (name, action) => {
+    const started = performance.now();
+    await test.step(name, action);
+    timings[name] = Math.round(performance.now() - started);
+  };
+
+  await measure('first visit to login', async () => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/login\?next=\/$/);
+    await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible();
+  });
+  await measure('register new account', async () => {
+    await page.getByRole('link', { name: 'Đăng ký ngay' }).click();
+    await expect(page.getByRole('heading', { name: 'Tạo tài khoản' })).toBeVisible();
+    await page.getByLabel('Họ và tên').fill('Benchmark User');
+    await page.getByLabel('Email', { exact: true }).fill('benchmark@example.com');
+    await page.getByLabel('Mật khẩu', { exact: true }).fill('Benchmark phrase 2026');
+    await page.getByLabel('Nhập lại mật khẩu', { exact: true }).fill('Benchmark phrase 2026');
+    await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nhận diện biển số' })).toBeVisible();
+  });
+  await measure('recognize first image', async () => {
+    await page.getByLabel('Chọn ảnh phương tiện').setInputFiles(image);
+    await expect(page.getByText('30A-123.45').first()).toBeVisible();
+    await expect(page.getByText('Kết quả đã được lưu tự động trong lịch sử')).toBeVisible();
+    expect(state.imageCalls).toBe(1);
+  });
+  await measure('view saved history', async () => {
+    await page.getByRole('link', { name: /Kết quả đã được lưu tự động/ }).click();
+    await expect(page).toHaveURL(/\/history$/);
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.locator('tbody tr')).toContainText('30A-123.45');
+    await test.info().attach('first-visit-history', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+  await measure('analyze first video', async () => {
+    await page.getByRole('link', { name: 'Theo vết video' }).click();
+    await expect(page).toHaveURL(/\/video$/);
+    await page.getByLabel('Chọn video giao thông').setInputFiles(video);
+    await expect(page.getByText(/Hoàn tất phân tích trong/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /#1 30A-123.45/ })).toBeVisible();
+    expect(state.videoCalls).toBe(1);
+    await test.info().attach('first-visit-video', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+  await measure('logout', async () => {
+    await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible();
+  });
+  await test.info().attach('first-visit-timings', {
+    body: JSON.stringify({ unit: 'ms', scope: 'browser UI with mocked API, including navigation and assertions',
+      simulatedVideoApiLatencyMs: videoApiLatencyMs, timings }, null, 2),
+    contentType: 'application/json',
+  });
+});
 
 for (const target of ['/', '/history', '/video']) {
   test(`guest redirects from ${target}`, async ({ page }) => {
@@ -205,7 +270,7 @@ test('video with only unreadable plates has no rows or boxes', async ({ page }) 
 });
 
 test('video replay of 59-V1 shows only its plate on a mixed frame', async ({ page }) => {
-  const samples = path.resolve(__dirname, '../../data/benchmarks');
+  const samples = path.resolve(__dirname, '../../../data/benchmarks');
   const clip = path.join(samples, 'video_samples/bien_so_ro_59V1_84625.webm');
   const savedResult = path.join(samples, 'video_fix/api_result.json');
   test.skip(!fs.existsSync(clip) || !fs.existsSync(savedResult), 'Local benchmark recording and saved result required');

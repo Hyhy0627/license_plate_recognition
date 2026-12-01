@@ -3,7 +3,7 @@
 Mọi lệnh chạy từ **thư mục gốc repository**. Test tài khoản dùng cookie phiên và kiểm tra chủ sở hữu dữ liệu. [Cơ chế xác thực](../docs/security.md)
 
 Bộ kiểm thử thao tác người dùng và benchmark tổng hợp mới:
-[benchmark/README.md](../benchmark/README.md). Chạy
+[benchmark/README.md](benchmark/README.md). Chạy
 `.\venv\Scripts\python.exe scripts/benchmark_all.py` để xuất báo cáo HTML/JSON/CSV
 bao gồm pytest, TypeScript, ESLint và Playwright. Runner không chạy production build; lệnh build được chạy riêng bên dưới. Thêm `--real` để đo model thật.
 
@@ -35,7 +35,7 @@ Kết quả lưu vào `data/benchmarks/<run-id>/`, gồm `metrics.json`, `predic
 
 Bộ `tests/fixtures/test_cases` hiện tại là ảnh tổng hợp. Benchmark đo detector, YOLO OCR và hậu xử lý; **không** bao gồm nhánh dự phòng API, cloud, HTTP, database hoặc giao diện. Chỉ số từ bộ này không đại diện độ chính xác trên ảnh giao thông thật.
 
-Xem định nghĩa chỉ số, định dạng nhãn và phạm vi benchmark: [`benchmark/ACCURACY.md`](../benchmark/ACCURACY.md).
+Xem định nghĩa chỉ số, định dạng nhãn và phạm vi benchmark: [`tests/benchmark/ACCURACY.md`](benchmark/ACCURACY.md).
 
 ---
 
@@ -110,7 +110,7 @@ Xem thêm: [`notebooks/README.md`](../notebooks/README.md). Khi chuyển máy, c
 
 Ghi lệnh, ngày chạy, phiên bản/cấu hình và tổng pass/fail/skip từ kết quả thực tế. Lượt timeout hoặc bị dừng được ghi **chưa hoàn tất**, không suy ra toàn bộ test xanh. Chạy một nhóm file chỉ xác nhận nhóm đó. Xem [kết quả giai đoạn 1](../docs/results/documentation_sync.md).
 
-Khi cần tái hiện lượt kiểm tra không dùng plugin pytest ngoài, đặt `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` trong môi trường của tiến trình kiểm tra và ghi rõ lựa chọn này; đây không phải cấu hình mặc định của runner tổng hợp. `pytest.ini` đặt `testpaths=tests` và loại archive/handoff khỏi discovery; cả `pytest` và `pytest tests` đều nhắm vào bộ test đang hoạt động. Các bản sao cục bộ không được coi là test bổ sung.
+Khi cần tái hiện lượt kiểm tra không dùng plugin pytest ngoài, đặt `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` trong môi trường của tiến trình kiểm tra và ghi rõ lựa chọn này; đây không phải cấu hình mặc định của runner tổng hợp. `pyproject.toml` (`[tool.pytest.ini_options]`) đặt `testpaths=tests` và loại archive/handoff khỏi discovery; cả `pytest` và `pytest tests` đều nhắm vào bộ test đang hoạt động. Các bản sao cục bộ không được coi là test bổ sung.
 
 Môi trường phát triển/CI cài `python -m pip install -r requirements-dev.txt` để có HTTPX cho TestClient và Ruff. Chạy `python -m ruff check main.py src scripts tests --select E9,F63,F7,F82` để kiểm tra lỗi cú pháp và tên không xác định; đây không phải kiểm tra toàn bộ quy tắc định dạng. CI còn chạy pytest và lint/typecheck/build frontend. Việc dependency đã có trên máy phát triển không chứng minh một môi trường mới đã đầy đủ. Kết quả test phần mềm, benchmark local và đánh giá có cloud phải được báo cáo riêng.
 

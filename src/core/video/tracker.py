@@ -115,7 +115,7 @@ def _coalesce_duplicate_plates(tracks, frames):
         # A plate-only box and a vehicle box represent different geometry.
         # Keep the spatially validated plate tracks separate from this
         # legacy deduplication by recognized text.
-        if track["vehicle_type"] == "Biển số":
+        if track.get("virtual"):
             kept.append(track)
             continue
         previous = canonical.get(key) if key else None
@@ -190,13 +190,14 @@ def merge_video_results(fast, detailed):
             "ninerouter": detailed.get("ninerouter")}
 
 
-def associate_plates(vehicle_boxes, plate_boxes, previous_relative=None):
-    """Attach plates using geometry and their prior position within a track."""
+def associate_plates(vehicle_boxes, plate_boxes, previous_relative=None, previous_motion=None):
+    """Attach one plate per vehicle using size, lower position and motion."""
     if not vehicle_boxes or not plate_boxes:
         return defaultdict(list)
 
     candidates = []
     previous_relative = previous_relative or {}
+    previous_motion = previous_motion or {}
     for p_idx, plate in enumerate(plate_boxes):
         px1, py1, px2, py2 = plate["bbox"]
         cx, cy = (px1 + px2) / 2, (py1 + py2) / 2
@@ -216,11 +217,11 @@ def associate_plates(vehicle_boxes, plate_boxes, previous_relative=None):
 
             plate_area = max(0, px2 - px1) * max(0, py2 - py1)
             area = vw * vh
-            if plate_area > area * 0.55:
+            if plate_area < area * 0.001 or plate_area > area * (0.35 if v.get("vehicle_type") == "Xe máy" else 0.55):
                 continue
             # Một biển xe máy ở cao hơn phần thân trên thường là biển của
             # phương tiện khác trong khung hình đông xe.
-            if v.get("vehicle_type") == "Xe máy" and cy < vy1 + vh * 0.35:
+            if v.get("vehicle_type") == "Xe máy" and cy < vy1 + vh * 0.50:
                 continue
 
             inside_penalty = 0.0 if strictly_inside else 1.0
@@ -229,6 +230,16 @@ def associate_plates(vehicle_boxes, plate_boxes, previous_relative=None):
             relative = ((cx - vx1) / vw, (cy - vy1) / vh)
             prior = previous_relative.get(v["track_id"])
             motion_penalty = (abs(relative[0] - prior[0]) + abs(relative[1] - prior[1])) if prior else 0.0
+            previous = previous_motion.get(v["track_id"])
+            if previous is not None:
+                old_vehicle, old_plate = previous
+                vehicle_delta = (vcx - old_vehicle[0], (vy1 + vy2) / 2 - old_vehicle[1])
+                plate_delta = (cx - old_plate[0], cy - old_plate[1])
+                drift = (abs(vehicle_delta[0] - plate_delta[0]) / vw
+                         + abs(vehicle_delta[1] - plate_delta[1]) / vh)
+                if drift > 0.40:
+                    continue
+                motion_penalty += drift
             score = inside_penalty * 2.0 + horiz_offset * 1.5 + lower_offset + motion_penalty + (area / 1e7)
             candidates.append((score, p_idx, v["track_id"], plate))
 
@@ -242,11 +253,6 @@ def associate_plates(vehicle_boxes, plate_boxes, previous_relative=None):
             assigned[track_id].append(plate)
             used_plates.add(p_idx)
             used_vehicles.add(track_id)
-
-    for score, p_idx, track_id, plate in candidates:
-        if p_idx not in used_plates:
-            assigned[track_id].append(plate)
-            used_plates.add(p_idx)
 
     return assigned
 
@@ -458,6 +464,7 @@ def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engi
         frames = []
         tracks = {}
         previous_plate_relative = {}
+        previous_plate_motion = {}
         unassigned_plates = UnassignedPlates()
         observations = defaultdict(list)
         remote_plate_crops = {}
@@ -517,7 +524,8 @@ def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engi
                 with inference_lock:
                     plate_boxes = plate_detector.detect(original_frame, include_low_confidence=True)
                     scaled_plates = [{**plate, "original_bbox": plate["bbox"], "bbox": [round(value * scale) for value in plate["bbox"]]} for plate in plate_boxes]
-                    assigned = associate_plates(vehicles, scaled_plates, previous_plate_relative)
+                    assigned = associate_plates(vehicles, scaled_plates, previous_plate_relative,
+                                                previous_plate_motion)
                     for vehicle in vehicles:
                         for plate in assigned.get(vehicle["track_id"], []):
                             vx1, vy1, vx2, vy2 = vehicle["bbox"]
@@ -525,6 +533,10 @@ def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engi
                             previous_plate_relative[vehicle["track_id"]] = (
                                 ((px1 + px2) / 2 - vx1) / max(1, vx2 - vx1),
                                 ((py1 + py2) / 2 - vy1) / max(1, vy2 - vy1),
+                            )
+                            previous_plate_motion[vehicle["track_id"]] = (
+                                ((vx1 + vx2) / 2, (vy1 + vy2) / 2),
+                                ((px1 + px2) / 2, (py1 + py2) / 2),
                             )
                     attached = {tuple(plate["bbox"]) for group in assigned.values() for plate in group}
                     unmatched = [plate for plate in scaled_plates if tuple(plate["bbox"]) not in attached]

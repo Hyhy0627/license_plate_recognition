@@ -36,6 +36,9 @@ def test_unassigned_plate_requires_matching_reads_at_the_same_location():
     observe(.6, ("51C54321", .96, [12, 10, 112, 90]))
     plates.add_confirmed(tracks, frames, .2, _box_iou)
     assert [(t["plate_number"], t["plate_observations"]) for t in tracks] == [("51C-543.21", 2)]
+    assert tracks[0]["vehicle_type"] == "Phương tiện (Ước lượng)"
+    assert tracks[0]["virtual"] is True
+    assert UnassignedPlates._vehicle_type_for_plate("29-MD1 123.45") == "Xe máy (Ước lượng)"
     assert [f["time"] for f in frames if f["vehicles"]] == [.2, .6]
 
 
@@ -48,6 +51,34 @@ def test_plate_assignment_uses_containing_vehicle():
     assigned = associate_plates(vehicles, plates)
     assert [item["bbox"] for item in assigned[1]] == [[20, 70, 60, 90]]
     assert [item["bbox"] for item in assigned[2]] == [[150, 70, 190, 90]]
+
+
+def test_crowded_motorcycles_reject_upper_or_oversized_plate():
+    vehicles = [
+        {"track_id": 1, "vehicle_type": "Xe máy", "bbox": [0, 0, 100, 100]},
+        {"track_id": 2, "vehicle_type": "Xe máy", "bbox": [50, 40, 150, 140]},
+    ]
+    upper = {"bbox": [60, 42, 90, 55]}
+    lower = {"bbox": [65, 105, 95, 125]}
+    oversized = {"bbox": [5, 60, 95, 110]}
+    assigned = associate_plates(vehicles, [upper, lower, oversized])
+    assert assigned[2] == [lower]
+    assert 1 not in assigned
+
+
+def test_plate_motion_must_follow_its_vehicle():
+    vehicles = [
+        {"track_id": 1, "vehicle_type": "Xe máy", "bbox": [0, 0, 100, 100]},
+        {"track_id": 2, "vehicle_type": "Xe máy", "bbox": [80, 0, 180, 100]},
+    ]
+    plate = {"bbox": [85, 70, 105, 85]}
+    previous_motion = {
+        1: ((50, 50), (40, 75)),
+        2: ((100, 50), (95, 75)),
+    }
+    assigned = associate_plates(vehicles, [plate], previous_motion=previous_motion)
+    assert assigned[2] == [plate]
+    assert 1 not in assigned
 
 
 def test_clip_with_a_plate_but_no_vehicle_id_uses_observed_plate_boxes(tmp_path):
@@ -71,7 +102,7 @@ def test_clip_with_a_plate_but_no_vehicle_id_uses_observed_plate_boxes(tmp_path)
     track, = result["tracks"]
     assert track["plate_number"] == "61-F1 206.27" and track["plate_status"] == "confirmed"
     for frame in result["frames"]:
-        assert frame["vehicles"] == [{"track_id": track["track_id"], "vehicle_type": "Biển số", "bbox": bbox}]
+        assert frame["vehicles"] == [{"track_id": track["track_id"], "vehicle_type": "Xe máy (Ước lượng)", "bbox": bbox}]
 
 
 def test_repeated_plate_reading_beats_single_high_confidence_error():

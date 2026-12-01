@@ -12,8 +12,8 @@ from src.utils.logger import logger
 class PlateOCREngine:
     """
     Module OCR nhận dạng chuỗi ký tự trên ảnh biển số xe.
-    Hỗ trợ kiến trúc Hybrid (Local YOLO OCR Siêu tốc + 9Router Vision AI Cứu cánh):
-    1. Local YOLO Character Recognizer (LP_ocr.pt) kèm Auto-Invert màu cho biển xanh/đỏ (~20ms).
+    Hỗ trợ kiến trúc Hybrid (Local YOLO OCR + 9Router Vision AI):
+    1. Local YOLO Character Recognizer (LP_ocr.pt) kèm Auto-Invert màu cho biển xanh/đỏ.
     2. 9Router Vision API (Gemini/GPT-4o) cứu cánh các ca khó, mờ, góc nghiêng hoặc bất thường.
     3. PaddleOCR / EasyOCR truyền thống dự phòng.
     """
@@ -259,7 +259,7 @@ class PlateOCREngine:
     def recognize_plate(self, plate_img: np.ndarray) -> Dict[str, Any]:
         """
         Nhận diện toàn bộ biển số theo chuẩn Hybrid Architecture:
-        1. Local YOLO OCR siêu tốc (~20ms, Auto-Invert màu cho biển xanh/đỏ).
+        1. Local YOLO OCR kèm Auto-Invert màu cho biển xanh/đỏ.
         2. Nếu Local AI đọc được chuỗi ký tự hợp lệ (>= 6 ký tự): Trả về ngay lập tức!
         3. Nếu Local AI đọc không ra hoặc ra quá ít (< 5 ký tự) VÀ có cấu hình 9Router:
            Tự động gọi 9Router Vision API để cứu trợ (Self-Healing).

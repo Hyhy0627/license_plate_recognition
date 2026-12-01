@@ -35,7 +35,7 @@ def main():
              ("typescript", [npm, "exec", "--", "tsc", "--noEmit"], ROOT / "frontend"),
              ("eslint", [npm, "run", "lint"], ROOT / "frontend")]
     if not args.skip_ui:
-        steps.append(("browser", [npm, "test"], ROOT / "benchmark"))
+        steps.append(("browser", [npm, "test"], ROOT / "tests/benchmark"))
     if args.real:
         command = [sys.executable, "scripts/benchmark_user_workflows.py", "--output", str(out / "real"), "--iterations", str(args.iterations)]
         for name in ("image", "video"):

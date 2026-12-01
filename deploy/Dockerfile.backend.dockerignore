@@ -12,7 +12,7 @@ __pycache__/
 .agents/
 .codex/
 .codex-worktrees/
-benchmark/
+tests/benchmark/
 handoff_unpushed/
 docs/
 data/video_jobs/

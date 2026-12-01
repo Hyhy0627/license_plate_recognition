@@ -42,7 +42,7 @@ Khi đổi backend lưu media của dữ liệu đang dùng, sao chép ảnh và
 
 `tests/fixtures/test_cases/` chứa 40 JPG tổng hợp và `ground_truth.json`. Ảnh/nhãn đã được chuyển nguyên byte từ vị trí cũ; không tạo lại ảnh hoặc chỉnh nhãn để khớp model. Benchmark, notebook và script thao tác người dùng mặc định đọc vị trí mới.
 
-Bộ này phục vụ kiểm thử và đánh giá có phạm vi giới hạn; không đại diện độ chính xác trên giao thông thực tế. Fixture mới cần có nguồn dữ liệu và nhãn được kiểm tra thủ công, tách dữ liệu hiệu chỉnh khỏi dữ liệu đánh giá. Cách chạy xem [tests/TESTING.md](../tests/TESTING.md) và [benchmark/ACCURACY.md](../benchmark/ACCURACY.md).
+Bộ này phục vụ kiểm thử và đánh giá có phạm vi giới hạn; không đại diện độ chính xác trên giao thông thực tế. Fixture mới cần có nguồn dữ liệu và nhãn được kiểm tra thủ công, tách dữ liệu hiệu chỉnh khỏi dữ liệu đánh giá. Cách chạy xem [tests/TESTING.md](../tests/TESTING.md) và [tests/benchmark/ACCURACY.md](../tests/benchmark/ACCURACY.md).
 
 ## Bằng chứng cũ và đường dẫn
 
