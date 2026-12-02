@@ -101,6 +101,7 @@ def _run_job(job_id, filename, mode, lease, storage, *, worker_token=None):
     try:
         write(status="running")
         detector, ocr = get_video_engines() if mode == "fast" else (get_detector(), get_ocr_engine())
+        models_ready = perf_counter()
         cloud_vision = get_cloud_vision_client(ocr.engine_type) if mode != "fast" else None
         with storage.video_file(filename) as path:
             result = process_video(
@@ -115,6 +116,9 @@ def _run_job(job_id, filename, mode, lease, storage, *, worker_token=None):
                 cloud_vision=cloud_vision,
                 remote_ocr_timeout=settings.VIDEO_NINEROUTER_TIMEOUT,
             )
+        analyzed = perf_counter()
+        logger.info("Video job {} mode {}: model setup {:.3f}s, analysis {:.3f}s",
+                    job_id, mode, models_ready - started, analyzed - models_ready)
         result["processing_seconds"] = round(perf_counter() - started, 3)
         write(status="completed", progress=100, result_json=json.dumps(result, ensure_ascii=False, allow_nan=False))
     except ValueError as exc:

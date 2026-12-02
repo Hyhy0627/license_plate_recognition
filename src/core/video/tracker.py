@@ -18,7 +18,9 @@ UNCERTAIN_HEAVY_VEHICLE = "Chưa rõ xe tải hay xe buýt"
 HEAVY_VEHICLE_TYPES = {"Xe tải", "Xe buýt", UNCERTAIN_HEAVY_VEHICLE}
 MAX_VIDEO_SECONDS = 45
 MAX_WIDTH = 960
-TRACKING_PROFILES = {"fast": (5, 640), "detailed": (5, 640)}
+TRACKING_PROFILES = {"fast": (2.5, 320), "detailed": (5, 640)}
+FAST_LONG_VIDEO_FPS = 2
+FAST_LONG_VIDEO_THRESHOLD_SECONDS = 20
 MAX_NINEROUTER_CALLS = 6
 
 
@@ -457,6 +459,8 @@ def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engi
         if width * height > 1920 * 1080:
             raise ValueError("Video vượt quá độ phân giải Full HD.")
 
+        if mode == "fast" and duration > FAST_LONG_VIDEO_THRESHOLD_SECONDS:
+            sample_fps = FAST_LONG_VIDEO_FPS
         model = YOLO(str(vehicle_model_path))  # a fresh tracker for every video
         stride = max(1, round(fps / sample_fps))
         scale = min(1.0, MAX_WIDTH / width)
@@ -659,13 +663,14 @@ def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engi
 
         # Lọc bỏ các track rác ở hậu cảnh hoặc chớp nhoáng không có biển số
         valid_tracks = []
+        min_visible_frames = max(3, round(1.6 * fps / stride))
         for track_id, track in tracks.items():
             has_plate = bool(track["plate_number"])
             track_duration = track["last_seen"] - track["first_seen"]
             count = track_frame_count[track_id]
             area = max_vehicle_area[track_id]
-            # Xe không đọc được biển chỉ giữ lại nếu xuất hiện rõ ràng: ít nhất 8 frame, thời gian >= 1.5s và diện tích >= 5000 px
-            if has_plate or (count >= 8 and track_duration >= 1.5 and area >= 5000):
+            # Preserve the same minimum visible time when fast mode samples long clips less often.
+            if has_plate or (count >= min_visible_frames and track_duration >= 1.5 and area >= 5000):
                 valid_tracks.append(track)
 
         # Discard frame overlays for vehicle IDs filtered out of the result.

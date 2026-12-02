@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     YOLO_MODEL_PATH: str = str(default_path("image-detector"))
     OCR_MODEL_PATH: str = str(default_path("image-ocr"))
     VEHICLE_MODEL_PATH: str = str(default_path("vehicle-detector"))
-    VIDEO_ENGINE: str = "onnx"  # onnx | legacy
+    VIDEO_ENGINE: Literal["onnx", "legacy"] = "onnx"
     VIDEO_PLATE_MODEL_PATH: str = str(default_path("video-detector"))
     VIDEO_OCR_MODEL_PATH: str = str(default_path("sequence-ocr"))
     VIDEO_OCR_CONFIG_PATH: str = str(default_path("sequence-config"))

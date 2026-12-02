@@ -431,7 +431,7 @@ def test_short_video_tracks_and_attaches_valid_plate():
             detailed = process_video(video_path, weight_path, PlateDetector(), OCR(), Lock(), lambda _: None, mode="detailed")
             late = process_video(video_path, weight_path, LatePlateDetector(), OCR(), Lock(), lambda _: None)
 
-    assert len(result["frames"]) == 25
+    assert len(result["frames"]) == 13
     assert result["mode"] == "fast"
     assert len(detailed["frames"]) == 25
     assert detailed["mode"] == "detailed"
@@ -441,6 +441,47 @@ def test_short_video_tracks_and_attaches_valid_plate():
     assert detector.calls == 2
     assert late["tracks"][0]["plate_number"] == "30A-123.45"
     assert progress[-1] == 100
+
+
+def test_fast_long_video_uses_two_samples_per_second(tmp_path):
+    class Capture:
+        def __init__(self):
+            self.position = 0
+
+        def isOpened(self):
+            return True
+
+        def get(self, prop):
+            return {cv2.CAP_PROP_FPS: 10, cv2.CAP_PROP_FRAME_COUNT: 210,
+                    cv2.CAP_PROP_FRAME_WIDTH: 320, cv2.CAP_PROP_FRAME_HEIGHT: 180}[prop]
+
+        def grab(self):
+            self.position += 1
+            return self.position <= 210
+
+        def retrieve(self):
+            return True, np.zeros((180, 320, 3), dtype=np.uint8)
+
+        def release(self):
+            pass
+
+    class Model:
+        def __init__(self, _path):
+            pass
+
+        def track(self, *_args, **_kwargs):
+            return [SimpleNamespace(boxes=SimpleNamespace(id=None))]
+
+    weight = tmp_path / "vehicle.pt"
+    weight.touch()
+    detector = SimpleNamespace(detect=lambda *_args, **_kwargs: [])
+    with patch("src.core.video.tracker.cv2.VideoCapture", return_value=Capture()), \
+         patch("ultralytics.YOLO", Model):
+        result = process_video(tmp_path / "clip.mp4", weight, detector, None, Lock(), lambda _: None)
+
+    assert result["sample_fps"] == 2
+    assert len(result["frames"]) == 42
+    assert result["duration"] == 21
 
 
 def test_detailed_pass_reads_plate_visible_only_in_vehicle_crop():

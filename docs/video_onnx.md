@@ -46,7 +46,7 @@ Khởi động lại backend sau khi đổi cấu hình. Điều kiện remote v
 
 - Upload tối đa 100 MB; chấp nhận đuôi MP4, MOV, AVI, WEBM và còn phải giải mã/đọc metadata được.
 - Video tối đa 45 giây, độ phân giải không quá Full HD theo số pixel; tracker kiểm tra metadata và FPS.
-- Profile fast/detailed đặt mục tiêu lấy mẫu 5 frame/giây, kích thước suy luận phương tiện 640. Stride được làm tròn từ FPS nguồn nên tần suất mẫu thực tế có thể khác; đây là cấu hình, không phải FPS xử lý đo được.
+- Profile `fast` lấy mẫu 2,5 frame/giây với clip tối đa 20 giây và 2 frame/giây với clip dài hơn; YOLO phát hiện xe và biển chạy ở 320 px. `detailed` giữ 5 frame/giây và model ảnh ở 640 px. Stride được làm tròn từ FPS nguồn nên tần suất mẫu thực tế có thể khác. Giảm mẫu và độ phân giải suy luận giúp rút thời gian xử lý nhưng có thể bỏ sót xe hoặc biển nhỏ/chỉ hiện rất ngắn; dùng `detailed` khi cần kiểm tra kỹ.
 - Executor có một worker trong mỗi tiến trình. Tổng job queued/running tối đa hai trên database đang dùng. Bảng `video_jobs` lưu tiến trình và kết quả. Job bị gián đoạn được đánh dấu failed khi truy vấn hoặc nhận job mới. SQLite dùng file lock cùng máy, còn PostgreSQL dùng advisory lock để nhận biết job đang hoạt động trên máy khác.
 - Với S3, executor tải upload vào thư mục tạm để OpenCV đọc và dọn thư mục khi xử lý xong. API truyền dải byte yêu cầu từ bucket riêng sau khi xác minh chủ sở hữu. [Cấu hình lưu trữ](data.md)
 - Detector/OCR biển video được cache theo tiến trình; model phương tiện/tracker được tạo mới cho từng video.
@@ -63,7 +63,18 @@ Chạy từ thư mục gốc với video thực sự có trên máy:
 
 Cả hai lệnh đều tắt OCR từ xa. JSON ghi thời gian nạp detector/OCR biển, thời gian phân tích và tổng thời gian. Việc tạo model phương tiện nằm trong `process_video`, nên thuộc thời gian phân tích của CLI. API bắt đầu tính trước khi lấy engine, không bao gồm upload/thời gian xếp hàng. Hai phép đo khác mode không tách riêng đóng góp của model; cần cùng mode/dữ liệu để so sánh có kiểm soát.
 
-Trong đợt đồng bộ tài liệu, hiệu năng và độ chính xác video **chưa đo**. Các số thời gian/tăng tốc từng ghi tại đây đã được bỏ khỏi hướng dẫn hiện hành vì file bằng chứng không còn ở workspace; xem bản `AUDIT.md` trong lịch sử Git. Chưa có kết quả tracking có nhãn MOTA/IDF1 hoặc ablation tái lập kèm tài liệu này.
+Các số thời gian/tăng tốc cũ đã được bỏ khỏi hướng dẫn vì file bằng chứng không còn ở workspace; xem bản `AUDIT.md` trong lịch sử Git. Chưa có kết quả tracking có nhãn MOTA/IDF1 hoặc ablation tái lập kèm tài liệu này.
+
+### Kết quả đo trên máy Windows
+
+Ngày 02/12/2026, đo qua trang `/video` với ONNX mode `fast`, cùng tệp đầu vào ở mỗi hàng:
+
+| Clip | Backend Docker trước tối ưu (5 FPS, 640 px) | Backend Docker hiện tại | Backend Python native hiện tại |
+|---|---:|---:|---:|
+| `bien_so_ro_59V1_84625.webm` (3,47 giây) | 38,5 giây | 15,8 giây ở 2,5 FPS; chưa đo lại sau khi đổi 320 px | 1,1 giây; xác nhận `59-V1 846.25` |
+| `nhieu_xe_may_37s.mp4` (36,93 giây) | 63,5 giây | 32,8 giây ở 2 FPS, 320 px | 10,1 giây lượt đầu; 4,6 giây lượt tiếp theo; cả hai giữ 4 biển khác nhau |
+
+Thời gian là `processing_seconds` do backend ghi, không gồm tải tệp lên, xếp hàng và chu kỳ frontend lấy trạng thái. Chênh lệch Docker/native là số đo của máy này, không phải cam kết cho mọi máy hoặc video. Giảm độ phân giải và FPS ở mode `fast` có thể bỏ sót biển nhỏ hoặc chỉ xuất hiện ngắn; mode `detailed` giữ cấu hình kỹ hơn.
 
 <a id="nguon-ma-va-model"></a>
 
