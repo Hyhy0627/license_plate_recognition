@@ -55,6 +55,28 @@ class UnassignedPlates:
             for seq in sequences:
                 if len(seq) < 2:
                     continue
+                # A plate may fall just outside the tracked vehicle box and be
+                # read again as an unmatched plate. Keep its real vehicle row.
+                duplicate_of_vehicle = False
+                for track in tracks:
+                    if track.get("virtual") or PlatePostprocessor.clean_text(track.get("plate_number") or "") != PlatePostprocessor.clean_text(number):
+                        continue
+                    matches = 0
+                    for second, bbox, _ in seq:
+                        cx, cy = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+                        for vehicle in frame_at[second]["vehicles"]:
+                            if vehicle["track_id"] != track["track_id"]:
+                                continue
+                            x1, y1, x2, y2 = vehicle["bbox"]
+                            margin = (x2 - x1) * 0.10
+                            if x1 - margin <= cx <= x2 + margin and y1 + (y2 - y1) * 0.4 <= cy <= y2:
+                                matches += 1
+                                break
+                    if matches >= 2:
+                        duplicate_of_vehicle = True
+                        break
+                if duplicate_of_vehicle:
+                    continue
                 vehicle_type = self._vehicle_type_for_plate(number)
                 tracks.append({
                     "track_id": next_id, "vehicle_type": vehicle_type,

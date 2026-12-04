@@ -42,6 +42,29 @@ def test_unassigned_plate_requires_matching_reads_at_the_same_location():
     assert [f["time"] for f in frames if f["vehicles"]] == [.2, .6]
 
 
+def test_unassigned_plate_near_same_real_vehicle_does_not_create_duplicate():
+    number = "43-AA 158.58"
+    plates = UnassignedPlates()
+    near = ([242, 732, 335, 831], [228, 730, 320, 827])
+    far = ([420, 730, 480, 820], [422, 731, 482, 821])
+    plates.sightings[number] = [
+        (0.0, near[0], .95), (0.0, far[0], .95),
+        (0.5, near[1], .96), (0.5, far[1], .96),
+    ]
+    tracks = [{"track_id": 5, "plate_number": number, "vehicle_type": "Xe máy"}]
+    frames = [
+        {"time": 0.0, "vehicles": [{"track_id": 5, "bbox": [71, 447, 283, 867]}]},
+        {"time": 0.5, "vehicles": [{"track_id": 5, "bbox": [63, 440, 286, 864]}]},
+    ]
+
+    plates.add_confirmed(tracks, frames, .5, _box_iou)
+
+    assert len(tracks) == 2
+    assert tracks[0]["track_id"] == 5
+    assert tracks[1]["virtual"] is True  # Same text elsewhere stays separate.
+    assert all(sum(v["track_id"] == 5 for v in f["vehicles"]) == 1 for f in frames)
+
+
 def test_plate_assignment_uses_containing_vehicle():
     vehicles = [
         {"track_id": 1, "bbox": [0, 0, 100, 100]},
@@ -283,6 +306,85 @@ def test_ninerouter_prefers_plate_seen_in_an_earlier_frame():
                                             Client(), Lock(), 10, 1.0,
                                             lambda _: None, {4: (0.8, np.ones((30, 80, 3), dtype=np.uint8))})
     assert result == {"status": "available", "attempts": 1, "recognized": 1}
+
+
+def test_gemini_read_replaces_local_video_read():
+    class Client:
+        def is_available(self):
+            return True
+
+        def recognize_plate(self, _crop, **_kwargs):
+            return {"raw_text": "30A12345", "plate_type": "one_line", "confidence": 0.9}
+
+    frames = [{"time": 0.0, "vehicles": [{"track_id": 4, "bbox": [10, 10, 200, 150]}]}]
+    tracks = {4: {"vehicle_type": "Ô tô", "first_seen": 0.0, "last_seen": 0.0}}
+    observations = defaultdict(list, {4: [{"plate_number": "30A-999.99", "confidence": 0.5}]})
+
+    result = _rescue_plates_with_ninerouter(None, frames, tracks, observations, None,
+                                            Client(), Lock(), 10, 1.0, lambda _: None,
+                                            {4: (0.8, np.ones((30, 80, 3), dtype=np.uint8))},
+                                            prefer_remote=True)
+
+    assert result["recognized"] == 1
+    assert observations[4] == [{"plate_number": "30A-123.45", "confidence": 0.9}]
+
+
+def test_gemini_skips_repeated_high_confidence_local_reads():
+    class Client:
+        def __init__(self):
+            self.calls = 0
+
+        def is_available(self):
+            return True
+
+        def recognize_plate(self, _crop, **_kwargs):
+            self.calls += 1
+            return {"raw_text": "51C54321", "plate_type": "one_line", "confidence": 0.9}
+
+    frames = [{"time": 0.0, "vehicles": [
+        {"track_id": 4, "bbox": [10, 10, 200, 150]},
+        {"track_id": 5, "bbox": [210, 10, 400, 150]},
+    ]}]
+    tracks = {track_id: {"vehicle_type": "Ô tô", "first_seen": 0.0, "last_seen": 0.0}
+              for track_id in (4, 5)}
+    local = {"plate_number": "30A-123.45", "confidence": 0.91}
+    observations = defaultdict(list, {4: [local.copy(), local.copy()],
+                                      5: [{"plate_number": "51C-999.99", "confidence": 0.5}]})
+    crops = {track_id: (0.8, np.ones((30, 80, 3), dtype=np.uint8)) for track_id in (4, 5)}
+    client = Client()
+
+    result = _rescue_plates_with_ninerouter(None, frames, tracks, observations, None,
+                                            client, Lock(), 10, 1.0, lambda _: None,
+                                            crops, prefer_remote=True)
+
+    assert result == {"status": "available", "attempts": 1, "recognized": 1}
+    assert client.calls == 1
+    assert observations[4] == [local, local]
+    assert observations[5] == [{"plate_number": "51C-543.21", "confidence": 0.9}]
+
+
+def test_gemini_checks_conflicting_local_reads():
+    class Client:
+        def is_available(self):
+            return True
+
+        def recognize_plate(self, _crop, **_kwargs):
+            return {"raw_text": "30A12345", "plate_type": "one_line", "confidence": 0.9}
+
+    frames = [{"time": 0.0, "vehicles": [{"track_id": 4, "bbox": [10, 10, 200, 150]}]}]
+    tracks = {4: {"vehicle_type": "Ô tô", "first_seen": 0.0, "last_seen": 0.0}}
+    observations = defaultdict(list, {4: [
+        {"plate_number": "30A-123.45", "confidence": 0.91},
+        {"plate_number": "30A-123.45", "confidence": 0.92},
+        {"plate_number": "30A-128.45", "confidence": 0.50},
+    ]})
+
+    result = _rescue_plates_with_ninerouter(None, frames, tracks, observations, None,
+                                            Client(), Lock(), 10, 1.0, lambda _: None,
+                                            {4: (0.8, np.ones((30, 80, 3), dtype=np.uint8))},
+                                            prefer_remote=True)
+
+    assert result["attempts"] == 1
 
 
 def test_ninerouter_vehicle_crop_requires_a_located_plate():

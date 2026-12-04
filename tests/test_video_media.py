@@ -30,8 +30,7 @@ def test_video_media_range_and_owner_isolation(tmp_path, monkeypatch):
     job_id = None
     try:
         with patch.object(video_jobs, "UPLOAD_DIR", tmp_path), \
-             patch.object(video_jobs, "process_video", return_value={"frames": [], "tracks": []}) as process, \
-             patch.object(video_jobs, "get_video_engines", return_value=(None, None)), \
+             patch.object(video_jobs, "process_video", return_value={"frames": [], "tracks": [], "ninerouter": {"attempts": 0}}) as process, \
              patch.object(video_jobs, "get_detector", return_value=None), \
              patch.object(video_jobs, "get_ocr_engine", return_value=None):
             response = client.post("/api/video-tracking/jobs", files={"file": ("clip.mp4", io.BytesIO(payload), "video/mp4")})
@@ -93,21 +92,24 @@ def test_interrupted_worker_releases_queue_slot(tmp_path, monkeypatch):
 @pytest.mark.parametrize("mode", ["detailed", "combined"])
 def test_video_job_injects_cloud_and_timeout_for_detailed_processing(tmp_path, monkeypatch, mode):
     bind = Mock()
-    process = Mock(return_value={"frames": [], "tracks": []})
+    process = Mock(return_value={"frames": [], "tracks": [], "ninerouter": {"attempts": 0}})
     lease = Mock()
     monkeypatch.setattr(video_jobs, "_set_job", Mock())
     monkeypatch.setattr(video_jobs, "get_detector", Mock())
     monkeypatch.setattr(video_jobs, "get_ocr_engine", lambda: SimpleNamespace(engine_type="hybrid"))
-    monkeypatch.setattr(video_jobs, "get_cloud_vision_client", bind)
+    monkeypatch.setattr(video_jobs, "GeminiVisionClient", bind)
     monkeypatch.setattr(video_jobs, "process_video", process)
-    monkeypatch.setattr(video_jobs.settings, "VIDEO_NINEROUTER_TIMEOUT", 7.5)
+    monkeypatch.setattr(video_jobs.settings, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(video_jobs.settings, "GEMINI_MODEL", "gemini-test")
+    monkeypatch.setattr(video_jobs.settings, "VIDEO_GEMINI_TIMEOUT", 7.5)
 
     storage = SimpleNamespace(video_file=Mock(return_value=nullcontext(tmp_path / "clip.mp4")))
     video_jobs._run_job("job", "clip.mp4", mode, lease, storage)
 
     storage.video_file.assert_called_once_with("clip.mp4")
-    bind.assert_called_once_with("hybrid")
+    bind.assert_called_once_with(api_key="test-key", model="gemini-test")
     assert process.call_args.kwargs["cloud_vision"] is bind.return_value
     assert process.call_args.kwargs["remote_ocr_timeout"] == 7.5
     assert process.call_args.kwargs["use_remote_ocr"] is True
+    assert process.call_args.kwargs["prefer_remote_ocr"] is True
     lease.release.assert_called_once()

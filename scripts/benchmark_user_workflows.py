@@ -52,7 +52,7 @@ def main():
                                   cuda_available=torch.cuda.is_available(), inference_threads=settings.INFERENCE_THREADS,
                                   packages={name: version(name) for name in ("torch", "ultralytics", "onnxruntime", "fast-plate-ocr")})
     report["model_sha256"] = {}
-    for value in (settings.YOLO_MODEL_PATH, image_ocr_model_path(), settings.VIDEO_PLATE_MODEL_PATH, settings.VIDEO_OCR_MODEL_PATH):
+    for value in (settings.YOLO_MODEL_PATH, image_ocr_model_path(), settings.VEHICLE_MODEL_PATH, settings.VIDEO_OCR_MODEL_PATH):
         model = resolve_path(value)
         if model.is_file():
             report["model_sha256"][model.name] = hashlib.sha256(model.read_bytes()).hexdigest()

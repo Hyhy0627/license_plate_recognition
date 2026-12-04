@@ -28,10 +28,6 @@ MODELS = {
         "models/yolov8n.pt",
         url="https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt",
     ),
-    "video-detector": ModelArtifact(
-        "models/video/DetectLisence_YOLO11.pt",
-        url=_VIDEO_SOURCE + "DetectLisence_YOLO11.pt",
-    ),
     "sequence-ocr": ModelArtifact(
         "models/video/cct_s_v1_vn.onnx", url=_VIDEO_SOURCE + "cct_s_v1_vn.onnx",
     ),
@@ -42,7 +38,7 @@ MODELS = {
     "line-ocr": ModelArtifact("models/easyocr/english_g2.pth"),
 }
 IMAGE_MODELS = ("image-detector", "image-ocr")
-VIDEO_PLATE_MODELS = ("video-detector", "sequence-ocr", "sequence-config")
+VIDEO_PLATE_MODELS = ("sequence-ocr", "sequence-config")
 VIDEO_MODELS = ("vehicle-detector", *VIDEO_PLATE_MODELS)
 
 

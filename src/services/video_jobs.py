@@ -18,8 +18,8 @@ from src.config import BASE_DIR, settings
 from src.core.models.registry import resolve_path
 from src.core.video.tracker import process_video
 from src.db.job_locks import PostgresJobLease, job_lock_key
-from src.services.cloud_vision import get_cloud_vision_client
-from src.services.model_runtime import _inference_lock, get_detector, get_ocr_engine, get_video_engines
+from src.infrastructure.gemini_vision import GeminiVisionClient
+from src.services.model_runtime import _inference_lock, get_detector, get_ocr_engine
 from src.services.queue import get_task_queue
 from src.services.queue.base import VideoTask
 from src.db.models import User, VideoJob
@@ -100,9 +100,10 @@ def _run_job(job_id, filename, mode, lease, storage, *, worker_token=None):
     started = perf_counter()
     try:
         write(status="running")
-        detector, ocr = get_video_engines() if mode == "fast" else (get_detector(), get_ocr_engine())
+        detector, ocr = get_detector(), get_ocr_engine()
         models_ready = perf_counter()
-        cloud_vision = get_cloud_vision_client(ocr.engine_type) if mode != "fast" else None
+        cloud_vision = (GeminiVisionClient(api_key=settings.GEMINI_API_KEY, model=settings.GEMINI_MODEL)
+                        if mode != "fast" and settings.GEMINI_API_KEY.strip() else None)
         with storage.video_file(filename) as path:
             result = process_video(
                 path,
@@ -114,8 +115,10 @@ def _run_job(job_id, filename, mode, lease, storage, *, worker_token=None):
                 mode=mode,
                 use_remote_ocr=mode != "fast",
                 cloud_vision=cloud_vision,
-                remote_ocr_timeout=settings.VIDEO_NINEROUTER_TIMEOUT,
+                remote_ocr_timeout=settings.VIDEO_GEMINI_TIMEOUT,
+                prefer_remote_ocr=mode != "fast",
             )
+        result["gemini"] = result.pop("ninerouter")
         analyzed = perf_counter()
         logger.info("Video job {} mode {}: model setup {:.3f}s, analysis {:.3f}s",
                     job_id, mode, models_ready - started, analyzed - models_ready)

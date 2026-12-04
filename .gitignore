@@ -17,6 +17,7 @@ docs/QA_TESTER.md
 
 # Office temporary lock files
 ~$*
+~WRL*.tmp
 
 # PyTorch / Models weights
 *.pt

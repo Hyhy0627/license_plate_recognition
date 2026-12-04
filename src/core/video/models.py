@@ -1,21 +1,7 @@
 """Video plate detector and OCR adapters; lifetime is owned by services."""
 
 from src.config import settings
-from src.core.image.detector import LicensePlateDetector
 from src.core.video.plate_reader import PlateReader
-
-
-class VideoPlateDetector(LicensePlateDetector):
-    """One YOLO11n pass at fast-mode resolution, without threshold retries."""
-
-    def detect(self, image, include_low_confidence=False):
-        if image is None or image.size == 0:
-            return []
-        height, width = image.shape[:2]
-        predictions = self.model.predict(
-            image, conf=self.conf_threshold, imgsz=320, iou=0.45, verbose=False,
-        )
-        return self._filter_boxes(predictions, image, width, height, width / 2, height / 2)
 
 class VideoPlateOCR(PlateReader):
     """Expose the integrated plate reader through the vehicle tracker interface."""

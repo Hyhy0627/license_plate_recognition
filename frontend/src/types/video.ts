@@ -26,7 +26,7 @@ export type VideoResult = {
   sample_fps: number;
   processing_seconds?: number;
   mode: "combined" | "fast" | "detailed";
-  ninerouter?: {
+  gemini?: {
     status: "available" | "unavailable" | "disabled" | "error" | "skipped";
     attempts: number;
     recognized: number;

@@ -1,6 +1,5 @@
 """HTTP adapters for authenticated video analysis jobs."""
 
-from typing import Literal
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 
 from src.api.auth import get_current_user
@@ -16,13 +15,12 @@ router = APIRouter(prefix="/video-tracking", tags=["Video Tracking"])
 @router.post('/jobs', status_code=202)
 def create_video_job(
     file: UploadFile = File(...),
-    mode: Literal["combined", "fast", "detailed"] = Query("fast"),
     user: User = Depends(get_current_user),
     request: Request = None,
 ):
     if request is not None:
         inference_rate_limiter.check("video", user.id)
-    return video_jobs.create_video_job(file.file, file.filename or "", mode, user)
+    return video_jobs.create_video_job(file.file, file.filename or "", "fast", user)
 
 
 @router.get('/jobs')

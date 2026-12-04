@@ -348,8 +348,9 @@ def _rescue_visible_plates(capture, frames, tracks, observations, plate_detector
 
 def _rescue_plates_with_ninerouter(capture, frames, tracks, observations, plate_detector,
                                    client: ICloudVisionClient | None, inference_lock, fps, scale,
-                                   progress, remote_plate_crops=None, *, timeout: float | None = None):
-    """Use one bounded remote request per unreadable track, on a vehicle or plate crop."""
+                                   progress, remote_plate_crops=None, *, timeout: float | None = None,
+                                   prefer_remote: bool = False):
+    """Use one bounded remote request per selected track, on a vehicle or plate crop."""
     if client is None:
         return {"status": "disabled", "attempts": 0, "recognized": 0}
     if not client.is_available():
@@ -357,10 +358,20 @@ def _rescue_plates_with_ninerouter(capture, frames, tracks, observations, plate_
 
     candidates = defaultdict(list)
     remote_plate_crops = remote_plate_crops or {}
+    confirmed_locally = set()
+    if prefer_remote:
+        for track_id, local_reads in observations.items():
+            strong_reads = Counter(PlatePostprocessor.clean_text(read["plate_number"])
+                                   for read in local_reads if read["confidence"] >= 0.85)
+            all_reads = {PlatePostprocessor.clean_text(read["plate_number"]) for read in local_reads}
+            if len(all_reads) == 1 and max(strong_reads.values(), default=0) >= 2:
+                confirmed_locally.add(track_id)
     for frame in frames:
         for vehicle in frame["vehicles"]:
             track_id = vehicle["track_id"]
-            if observations[track_id] or (track_id not in remote_plate_crops
+            if track_id in confirmed_locally:
+                continue
+            if (observations[track_id] and not prefer_remote) or (track_id not in remote_plate_crops
                                           and tracks[track_id]["last_seen"] - tracks[track_id]["first_seen"] < 0.4):
                 continue
             x1, y1, x2, y2 = vehicle["bbox"]
@@ -415,9 +426,11 @@ def _rescue_plates_with_ninerouter(capture, frames, tracks, observations, plate_
             cleaned, plate_type=read.get("plate_type"),
             text_lines=read.get("text_lines"), confidence=read.get("avg_conf"))
         if plate_visible and PlatePostprocessor.validate_plate(formatted) and plate_fits_vehicle(formatted, tracks[track_id]["vehicle_type"]):
+            if prefer_remote:
+                observations[track_id].clear()
             observations[track_id].append({"plate_number": formatted, "confidence": float(read.get("confidence", 0.0))})
             recognized += 1
-        if read.get("error") in {"offline", "connection_error", "timeout", "http_error"}:
+        if read.get("error") in {"offline", "connection_error", "timeout", "http_error", "invalid_response"}:
             status = "error"
             break
         progress(93 + round(6 * (index + 1) / max(1, len(ranked))))
@@ -426,7 +439,8 @@ def _rescue_plates_with_ninerouter(capture, frames, tracks, observations, plate_
 
 def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engine, inference_lock: Lock,
                   progress: Callable[[int], None], mode: str = "fast", use_remote_ocr: bool = True, *,
-                  cloud_vision: ICloudVisionClient | None = None, remote_ocr_timeout: float | None = None):
+                  cloud_vision: ICloudVisionClient | None = None, remote_ocr_timeout: float | None = None,
+                  prefer_remote_ocr: bool = False):
     """Return sparse vehicle tracks and plate votes, with optional remote rescue."""
     if mode == "combined":
         fast = process_video(path, vehicle_model_path, plate_detector, ocr_engine, inference_lock,
@@ -626,7 +640,8 @@ def process_video(path: Path, vehicle_model_path: Path, plate_detector, ocr_engi
         if use_remote_ocr:
             ninerouter = _rescue_plates_with_ninerouter(capture, frames, tracks, observations, plate_detector,
                                                         cloud_vision, inference_lock, fps, scale, progress,
-                                                        remote_plate_crops, timeout=remote_ocr_timeout)
+                                                        remote_plate_crops, timeout=remote_ocr_timeout,
+                                                        prefer_remote=prefer_remote_ocr)
         # Tách các track bị ID-switch khi lia máy quay (khi một track có nhiều biển số riêng biệt với >= 4 lần xuất hiện)
         next_track_id = max(tracks.keys(), default=0) + 1
         for track_id in list(tracks.keys()):

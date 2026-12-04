@@ -10,7 +10,6 @@ SHA‑256. Git lưu registry, checksum và cấu hình OCR gốc.
 
 Video mặc định
 - vehicle-detector → models/yolov8n.pt
-- video-detector → models/video/DetectLisence_YOLO11.pt
 - sequence-ocr → models/video/cct_s_v1_vn.onnx
 - sequence-config → models/video/cct_s_v1_vn_plate_config.yaml
 

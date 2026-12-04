@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     OCR_MODEL_PATH: str = str(default_path("image-ocr"))
     VEHICLE_MODEL_PATH: str = str(default_path("vehicle-detector"))
     VIDEO_ENGINE: Literal["onnx", "legacy"] = "onnx"
-    VIDEO_PLATE_MODEL_PATH: str = str(default_path("video-detector"))
     VIDEO_OCR_MODEL_PATH: str = str(default_path("sequence-ocr"))
     VIDEO_OCR_CONFIG_PATH: str = str(default_path("sequence-config"))
     VIDEO_OCR_MIN_CONFIDENCE: float = 0.7
@@ -41,6 +40,9 @@ class Settings(BaseSettings):
     NINEROUTER_MODEL: str = "ag/gemini-3.8-flash"
     NINEROUTER_TIMEOUT: float = 6.0
     VIDEO_NINEROUTER_TIMEOUT: float = 10.0
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    VIDEO_GEMINI_TIMEOUT: float = 10.0
     
     # Storage
     STORAGE_BACKEND: Literal["local", "s3"] = "local"

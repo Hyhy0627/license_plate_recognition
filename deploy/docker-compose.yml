@@ -1,8 +1,11 @@
+name: license_plate_recognition
+
 services:
   backend:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.backend
+      dockerfile: deploy/Dockerfile
+      target: backend
     container_name: alpr_backend
     restart: unless-stopped
     ports:
@@ -23,8 +26,9 @@ services:
 
   frontend:
     build:
-      context: ../frontend
-      dockerfile: ../deploy/Dockerfile.frontend
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: frontend
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: alpr_frontend

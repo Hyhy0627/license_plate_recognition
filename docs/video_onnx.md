@@ -6,7 +6,7 @@ API phân tích video ngắn, trả metadata theo vết và phục vụ lại fi
 
 `src/core/video/plate_reader.py` chứa lớp đọc biển được tách khỏi giao diện Streamlit của nguồn kế thừa. Backend dùng phần OCR qua `VideoPlateOCR` trong `src/core/video/models.py`; việc theo vết phương tiện, ghép biển và tổng hợp kết quả của web nằm trong `src/core/video/tracker.py`. Xem [nguồn mã/model](#nguon-ma-va-model).
 
-Bộ model video mặc định gồm `DetectLisence_YOLO11.pt` và `cct_s_v1_vn.onnx`, cùng cấu hình OCR. `models/yolov8n.pt` trong thư mục model là model phương tiện dùng để theo vết. Vị trí và lệnh cài đầy đủ nằm tại [hướng dẫn trọng số](../models/weights_readme.txt).
+Video dùng `models/best.pt` để phát hiện biển và `models/yolov8n.pt` để theo vết phương tiện. Bộ OCR ONNX phục vụ benchmark gồm `cct_s_v1_vn.onnx` và cấu hình đi kèm. Vị trí và lệnh cài đầy đủ nằm tại [hướng dẫn trọng số](../models/weights_readme.txt).
 
 ```powershell
 .\venv\Scripts\python.exe scripts/download_models.py --group video
@@ -22,19 +22,14 @@ Factory `ModelRuntime` và registry nằm trong `src/core/models/`. `src/service
 
 ## Engine và chế độ API
 
-| Mode | Detector/OCR biển | OCR từ xa |
-|---|---|---|
-| `fast` — mặc định của trang `/video` và API | Factory `get_video_engines()` theo `VIDEO_ENGINE`: ONNX mặc định, hoặc bộ ảnh khi chọn `legacy` | Tắt |
-| `detailed` | Factory detector/OCR ảnh | Có thể bật theo cấu hình và điều kiện track |
-| `combined` | Dùng bộ ảnh cho hai lượt fast/detailed rồi gộp | Tắt ở lượt fast, có thể bật ở lượt detailed |
+Trang `/video` và `POST /api/video-tracking/jobs` dùng một luồng `fast`: theo vết và đọc biển bằng model cục bộ, không gọi Gemini.
 
-`VIDEO_ENGINE=onnx` không tự chuyển sang legacy khi thiếu trọng số; job báo lỗi để người chạy cài đúng model. Tham số `--engine` trong CLI benchmark chọn engine cho lần đo; không đồng nhất với cách API chọn engine theo mode.
+Các profile `detailed` và `combined` còn trong lõi để benchmark và tương thích mã cũ, nhưng API video không nhận tham số chọn mode. `VIDEO_ENGINE` chỉ áp dụng cho luồng benchmark dùng bộ model video riêng. Gemini vẫn có thể được dùng khi gọi trực tiếp lõi ở chế độ `detailed` với OCR từ xa được bật.
 
 Cấu hình bộ ONNX:
 
 ```dotenv
 VIDEO_ENGINE=onnx
-VIDEO_PLATE_MODEL_PATH=models/video/DetectLisence_YOLO11.pt
 VIDEO_OCR_MODEL_PATH=models/video/cct_s_v1_vn.onnx
 VIDEO_OCR_CONFIG_PATH=models/video/cct_s_v1_vn_plate_config.yaml
 VIDEO_OCR_MIN_CONFIDENCE=0.7
@@ -46,10 +41,10 @@ Khởi động lại backend sau khi đổi cấu hình. Điều kiện remote v
 
 - Upload tối đa 100 MB; chấp nhận đuôi MP4, MOV, AVI, WEBM và còn phải giải mã/đọc metadata được.
 - Video tối đa 45 giây, độ phân giải không quá Full HD theo số pixel; tracker kiểm tra metadata và FPS.
-- Profile `fast` lấy mẫu 2,5 frame/giây với clip tối đa 20 giây và 2 frame/giây với clip dài hơn; YOLO phát hiện xe và biển chạy ở 320 px. `detailed` giữ 5 frame/giây và model ảnh ở 640 px. Stride được làm tròn từ FPS nguồn nên tần suất mẫu thực tế có thể khác. Giảm mẫu và độ phân giải suy luận giúp rút thời gian xử lý nhưng có thể bỏ sót xe hoặc biển nhỏ/chỉ hiện rất ngắn; dùng `detailed` khi cần kiểm tra kỹ.
+- API dùng profile `fast` lấy mẫu 2,5 frame/giây với clip tối đa 20 giây và 2 frame/giây với clip dài hơn, suy luận xe ở 320 px. Stride được làm tròn từ FPS nguồn nên tần suất mẫu thực tế có thể khác. Giảm FPS và kích thước suy luận có thể bỏ sót biển nhỏ hoặc chỉ xuất hiện ngắn.
 - Executor có một worker trong mỗi tiến trình. Tổng job queued/running tối đa hai trên database đang dùng. Bảng `video_jobs` lưu tiến trình và kết quả. Job bị gián đoạn được đánh dấu failed khi truy vấn hoặc nhận job mới. SQLite dùng file lock cùng máy, còn PostgreSQL dùng advisory lock để nhận biết job đang hoạt động trên máy khác.
 - Với S3, executor tải upload vào thư mục tạm để OpenCV đọc và dọn thư mục khi xử lý xong. API truyền dải byte yêu cầu từ bucket riêng sau khi xác minh chủ sở hữu. [Cấu hình lưu trữ](data.md)
-- Detector/OCR biển video được cache theo tiến trình; model phương tiện/tracker được tạo mới cho từng video.
+- Detector/OCR biển ảnh được cache theo tiến trình; model phương tiện/tracker được tạo mới cho từng video.
 - Kết quả tổng hợp có thể vẫn sai dù lặp lại qua nhiều frame. Kiểm tra định dạng biển không chứng minh nội dung đúng.
 
 ## Đo hiệu năng
@@ -93,7 +88,7 @@ Thông tin nguồn được giữ để phân biệt phần kế thừa với ph
 
 ### Trọng số và cấu hình OCR
 
-`DetectLisence_YOLO11.pt`, `cct_s_v1_vn.onnx` và cấu hình `cct_s_v1_vn_plate_config.yaml` thuộc bộ model video kế thừa. Trình cài chọn bản trọng số cố định và xác minh SHA‑256. Cấu hình đi kèm được lấy từ `src/core/video/video_ocr.yaml`. Lệnh `scripts/setup_video_models.py` vẫn cài nhóm detector biển và OCR video như trước.
+`cct_s_v1_vn.onnx` và cấu hình `cct_s_v1_vn_plate_config.yaml` thuộc bộ OCR video kế thừa. Trình cài chọn bản trọng số cố định và xác minh SHA‑256. Cấu hình đi kèm được lấy từ `src/core/video/video_ocr.yaml`. Lệnh `scripts/setup_video_models.py` cài bộ OCR này.
 
 Tệp `cct_s_v1_vn.onnx` đã có ở repository gốc; đồ án không nhận công huấn luyện hoặc chuyển đổi tệp này. Nguồn huấn luyện và quyền phân phối của `models/best.pt` và `models/LP_ocr.pt` chưa được xác minh trong tài liệu hiện có.
 

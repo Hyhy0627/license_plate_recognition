@@ -1,8 +1,11 @@
 # ==========================================
-# Dockerfile cho Backend ALPR System (FastAPI)
-# Sử dụng bản PyTorch CPU; kích thước image phụ thuộc dependencies.
+# Multi-stage Dockerfile cho ALPR System
+# - target: backend  (FastAPI + PyTorch CPU)
+# - target: frontend (Next.js production)
 # ==========================================
-FROM python:3.11-slim
+
+# --- Stage 1: Backend (FastAPI) ---
+FROM python:3.11-slim AS backend
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -38,3 +41,28 @@ RUN mkdir -p data/outputs data/video_jobs models
 EXPOSE 8000
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# --- Stage 2: Frontend (Next.js) ---
+FROM node:20-alpine AS frontend
+
+WORKDIR /app
+
+# Cài đặt dependencies
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+# Copy toàn bộ mã nguồn frontend
+COPY frontend/ ./
+
+# Build Next.js application
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
+ENV HOSTNAME="0.0.0.0"
+ENV PORT=3000
+RUN npm run build
+
+EXPOSE 3000
+
+CMD ["npm", "run", "start"]

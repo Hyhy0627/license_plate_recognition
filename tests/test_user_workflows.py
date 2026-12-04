@@ -39,9 +39,11 @@ def workspace(tmp_path, monkeypatch):
         monkeypatch.setattr(settings, field, str(directory))
     monkeypatch.setattr(video_jobs, "UPLOAD_DIR", tmp_path / "video")
     # A real video job still runs on the worker thread; only inference is controlled.
-    monkeypatch.setattr(video_jobs, "get_video_engines", lambda: (None, None))
+    monkeypatch.setattr(video_jobs, "get_detector", lambda: None)
+    monkeypatch.setattr(video_jobs, "get_ocr_engine", lambda: None)
     monkeypatch.setattr(video_jobs, "process_video", lambda *a, **kw: {
-        "frames": [], "tracks": [], "mode": kw["mode"], "ninerouter": {"attempts": 0},
+        "frames": [], "tracks": [], "mode": kw["mode"],
+        "remote_requested": kw["use_remote_ocr"], "ninerouter": {"attempts": 0},
     })
     detector = SimpleNamespace(detect=lambda *a, **kw: [{"bbox": [20, 20, 120, 60], "confidence": .95}],
                                crop_plate=lambda image, bbox, **kw: image[20:60, 20:120])
@@ -126,7 +128,8 @@ def test_video_upload_poll_media_owner_and_missing_job(workspace):
         time.sleep(.01)
     assert job["status"] == "completed", job
     assert job["result"]["mode"] == "fast"
-    assert job["result"]["ninerouter"]["attempts"] == 0
+    assert job["result"]["remote_requested"] is False
+    assert job["result"]["gemini"]["attempts"] == 0
     media_url = f"/api/video-tracking/jobs/{job_id}/media"
     assert client.get(media_url, headers={"Range": "bytes=0-3"}).content == payload[:4]
     assert other.get(media_url).status_code == 404

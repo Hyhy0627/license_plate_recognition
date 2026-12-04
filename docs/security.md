@@ -12,7 +12,7 @@ Không có `SECRET_KEY` để ký JWT trong kiến trúc hiện tại. Không th
 
 Nginx dự kiến là điểm vào HTTPS duy nhất. Giới hạn lưu lượng ở biên bổ sung cho giới hạn đăng nhập theo IP và tài khoản ở FastAPI. Redis sẽ lưu trạng thái phiên và bộ đếm dùng chung giữa các bản sao API. Ở cấu hình hiện tại, các bản ghi phiên nằm trong SQLite và bộ đếm giới hạn đăng nhập nằm trong RAM của FastAPI.
 
-API tiếp tục kiểm tra quyền sở hữu trước khi trả lịch sử, ảnh hoặc video. PostgreSQL, Redis và MinIO/S3 dự kiến chỉ cho phép truy cập từ dịch vụ được cấp quyền. Worker dùng khóa dịch vụ riêng khi gửi dữ liệu OCR qua NineRouter. [Kiến trúc triển khai](../README.md#kien-truc-trien-khai)
+API tiếp tục kiểm tra quyền sở hữu trước khi trả lịch sử, ảnh hoặc video. PostgreSQL, Redis và MinIO/S3 dự kiến chỉ cho phép truy cập từ dịch vụ được cấp quyền. Worker dùng khóa dịch vụ riêng khi gửi dữ liệu OCR ảnh qua NineRouter. API video `fast` xử lý cục bộ và không gửi dữ liệu đến Gemini. [Kiến trúc triển khai](../README.md#kien-truc-trien-khai)
 
 ## Tạo tài khoản bằng lệnh seed riêng
 

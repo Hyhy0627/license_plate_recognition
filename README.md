@@ -14,7 +14,7 @@
 | **Trọng số mô hình AI** | [models/](models/) | Hướng dẫn cài đặt và mã kiểm tra toàn vẹn SHA-256 cho các trọng số |
 | **Kiểm thử & Benchmark** | [tests/](tests/), [scripts/](scripts/) | Bộ kiểm thử tự động (`pytest`), kiểm thử UI Playwright và kịch bản đo hiệu năng |
 | **Thực nghiệm & Notebook** | [notebooks/](notebooks/) | Notebook phân tích, kiểm chứng và đối chiếu mô hình |
-| **Triển khai (Docker & Nginx)** | [deploy/](deploy/) | Dockerfile backend/frontend, Docker Compose (local/prod) và cấu hình Nginx |
+| **Triển khai (Docker)** | [deploy/](deploy/) | Dockerfile multi-stage (`backend` & `frontend`) và `docker-compose.yml` |
 | **Báo cáo & Tài liệu kỹ thuật** | [docs/](docs/) | Báo cáo đồ án, biểu đồ và kết quả kiểm chứng theo từng giai đoạn |
 
 <a id="kien-truc-trien-khai"></a>
@@ -29,12 +29,12 @@ Khi đặt `REDIS_URL`, video đi qua Redis Stream và cần chạy `scripts/run
 
 ### Production — triển khai phân tán
 
-Sơ đồ C4 cấp 2 mô tả triển khai phân tán có Nginx và mạng dịch vụ riêng. Cấu hình này nằm trong `deploy/docker-compose.prod.yml`; `deploy/docker-compose.yml` vẫn dành cho phát triển cục bộ với SQLite. [C4 Container Diagram](https://c4model.com/diagrams/container)
+Sơ đồ C4 cấp 2 mô tả kiến trúc mở rộng phân tán có Nginx và mạng dịch vụ riêng. File `deploy/docker-compose.yml` hiện phục vụ chạy cục bộ với SQLite; các adapter PostgreSQL, Redis, S3 và worker đã có sẵn trong mã nguồn khi cần triển khai phân tán. [C4 Container Diagram](https://c4model.com/diagrams/container)
 
 ```mermaid
 flowchart TB
     accTitle: ALPR — C4 cấp 2 của cấu hình Docker Compose production
-    accDescr: Trình duyệt truy cập qua Nginx. Next.js, FastAPI và worker dùng mạng nội bộ. Redis, PostgreSQL và kho đối tượng dùng mạng dữ liệu riêng. NineRouter là hệ thống ngoài ALPR.
+    accDescr: Trình duyệt truy cập qua Nginx. Next.js, FastAPI và worker dùng mạng nội bộ. Redis, PostgreSQL và kho đối tượng dùng mạng dữ liệu riêng. NineRouter là hệ thống OCR ngoài ALPR cho ảnh.
     user(["Người dùng<br/>[Person · Trình duyệt]<br/>Tải ảnh/video, xem kết quả"])
 
     subgraph alpr["Ranh giới hệ thống ALPR"]
@@ -53,7 +53,7 @@ flowchart TB
         end
     end
 
-    vision["NineRouter Cloud Vision Gateway<br/>[Hệ thống ngoài · OCR dự phòng]"]
+    vision["NineRouter (ảnh)<br/>[Hệ thống ngoài · OCR]"]
 
     user -->|"HTTPS · web và API"| proxy
     proxy -->|"HTTP · trang web"| web
@@ -83,13 +83,13 @@ flowchart TB
 
 1. Trình duyệt đi qua một origin HTTPS. Nginx chuyển trang và tài nguyên giao diện sang Next.js, chuyển `/api/*` và `/static/*` sang FastAPI. API xác thực bằng cookie phiên và kiểm tra quyền truy cập trước khi xử lý upload hoặc trả media.
 2. API ghi ảnh/video vào kho đối tượng riêng, lưu metadata vào PostgreSQL và gửi mã job cùng tham chiếu tệp qua Redis. Với video, API trả `job_id` để giao diện tiếp tục truy vấn tiến trình. Với ảnh, API nhận kết quả worker trong thời hạn của request để duy trì phản hồi đồng bộ của endpoint hiện tại.
-3. Worker đọc tệp từ kho đối tượng, chạy pipeline, lưu media kết quả và cập nhật trạng thái, metadata. Worker có thể gọi NineRouter khi OCR local chưa đủ và cấu hình cho phép. API phục vụ ảnh riêng tư và video theo URL hiện có, kiểm tra chủ sở hữu trước khi trả nội dung và giữ hỗ trợ HTTP Range của video.
+3. Worker đọc tệp từ kho đối tượng, chạy pipeline, lưu media kết quả và cập nhật trạng thái, metadata. Luồng ảnh có thể gọi NineRouter; luồng video `fast` đọc biển cục bộ. API phục vụ ảnh riêng tư và video theo URL hiện có, kiểm tra chủ sở hữu trước khi trả nội dung và giữ hỗ trợ HTTP Range của video.
 
 **Ranh giới bảo mật trong Compose production**
 
 - Nginx là dịch vụ nhận kết nối từ Internet. Nginx áp dụng giới hạn lưu lượng ở biên, còn API áp dụng hạn mức đăng nhập dùng Redis để chia sẻ trạng thái giữa các bản sao.
 - Next.js và FastAPI cùng mạng với Nginx; FastAPI và worker cùng mạng riêng; PostgreSQL, Redis và MinIO chỉ nằm trên mạng dữ liệu nội bộ. Kết nối trong các mạng Docker này chưa bật TLS. Bucket media là riêng tư; cấu hình hiện dùng tài khoản root MinIO cho ứng dụng, vì vậy cần cấp tài khoản bucket riêng trước khi triển khai ở môi trường có yêu cầu phân quyền chặt.
-- Kết nối tới NineRouter đi qua ranh giới của hệ thống. Worker giữ khóa gateway và chỉ gửi dữ liệu phục vụ OCR khi nhánh dự phòng được bật. Xem [thiết kế kiểm soát truy cập](docs/security.md) và [phạm vi dữ liệu OCR từ xa](docs/cloud_ocr.md).
+- Kết nối tới NineRouter đi qua ranh giới của hệ thống khi nhánh OCR ảnh từ xa được cấu hình. Worker giữ khóa dịch vụ và chỉ gửi dữ liệu phục vụ OCR ảnh theo điều kiện đó. Xem [thiết kế kiểm soát truy cập](docs/security.md) và [phạm vi dữ liệu OCR từ xa](docs/cloud_ocr.md).
 
 ## Cấu trúc thư mục
 
@@ -168,11 +168,10 @@ tests/
 docs/                       Hướng dẫn chuyên đề, báo cáo Word/PDF và biểu đồ
   results/                  Báo cáo kiểm chứng và dữ liệu đối chiếu
 pyproject.toml              Cấu hình tập trung cho pytest và ruff
-deploy/                     Cấu hình Docker (Dockerfile, docker-compose) và Nginx
-  Dockerfile.backend        COPY toàn bộ src/, gồm core và services
-  Dockerfile.frontend       Build và chạy Next.js production server
-  docker-compose.yml        Backend/frontend và volume model/dữ liệu
-  docker-compose.prod.yml   Cấu hình phân tán: Nginx, backend, frontend, worker, DB, Redis, MinIO
+deploy/                     Cấu hình Docker hợp nhất (multi-stage)
+  Dockerfile                Multi-stage build cho cả backend (FastAPI) và frontend (Next.js)
+  Dockerfile.dockerignore   Danh sách loại trừ khỏi build context
+  docker-compose.yml        Chạy cục bộ backend/frontend và volume model/dữ liệu
 ```
 
 `src/api/` xử lý HTTP, `src/services/` điều phối nghiệp vụ, `src/core/` tập trung thuật toán nhận diện và `src/infrastructure/` chứa adapter kết nối bên ngoài. `scripts/` chứa lệnh kỹ thuật đang dùng, còn `script/` là bản cục bộ cũ bị ignore. Benchmark sinh đầu ra mới dưới `data/`, kho khôi phục và snapshot cũ nằm trong `.local_archive/`. Nguồn mã và trọng số video được ghi trong [tài liệu video](docs/video_onnx.md#nguon-ma-va-model).
@@ -182,12 +181,11 @@ deploy/                     Cấu hình Docker (Dockerfile, docker-compose) và 
 | Luồng | Thành phần chính | Nhánh bổ trợ |
 |---|---|---|
 | Ảnh qua `/api/license-plates/detect` | Detector `models/best.pt`, OCR ký tự `models/LP_ocr.pt`, chuẩn hóa biển Việt Nam | Vùng ứng viên hình học, OCR dòng EasyOCR; NineRouter nếu cấu hình cho phép và local chưa có biển hợp lệ |
-| Video qua API, mode `fast` | `models/yolov8n.pt` + ByteTrack theo vết phương tiện; `DetectLisence_YOLO11.pt` phát hiện biển; CCT ONNX đọc ký tự | Retry crop/đọc theo code tracker; không gọi OCR từ xa qua API ở mode này |
-| Video qua API, mode `detailed`/`combined` | Dùng detector/OCR ảnh qua factory; `combined` chạy hai lượt fast/detailed rồi gộp | Có thể dùng NineRouter theo cấu hình và điều kiện tracker |
+| Video qua API | Một luồng `fast`: `models/yolov8n.pt` + ByteTrack theo vết; detector/OCR ảnh tìm biển | OCR cục bộ, không gọi Gemini |
 
-Luồng video mặc định có `VIDEO_ENGINE=onnx`; `legacy` chọn bộ detector/OCR ảnh cho mode fast. Tên mode và engine là hai lựa chọn khác nhau. Chi tiết nạp model/cấu hình, lấy mẫu và giới hạn đầu vào nằm trong [tài liệu video](docs/video_onnx.md). Web dùng phần OCR của `PlateReader` qua `VideoPlateOCR`. Luồng theo vết phương tiện và tổng hợp kết quả của web nằm tại [src/core/video/tracker.py](src/core/video/tracker.py).
+API video dùng một chế độ; `VIDEO_ENGINE` và các profile cũ còn phục vụ benchmark. Chi tiết nạp model/cấu hình, lấy mẫu và giới hạn đầu vào nằm trong [tài liệu video](docs/video_onnx.md). Luồng theo vết phương tiện và tổng hợp kết quả của web nằm tại [src/core/video/tracker.py](src/core/video/tracker.py).
 
-Route ảnh gọi `src/services/image_recognition.py` ở cấu hình mặc định, hoặc chuyển request sang worker khi có `INFERENCE_WORKER_URL`. Service lấy model từ `model_runtime.py`, xử lý local trước khi gọi OCR từ xa, rồi lưu kết quả và trả DTO. Job video dùng hàng đợi trong bộ nhớ hoặc Redis theo `REDIS_URL`. Service ảnh và job video lấy cloud client qua `ICloudVisionClient` khi engine cho phép. [Điều kiện gọi và dữ liệu gửi tới NineRouter](docs/cloud_ocr.md)
+Route ảnh gọi `src/services/image_recognition.py` ở cấu hình mặc định, hoặc chuyển request sang worker khi có `INFERENCE_WORKER_URL`. Service lấy model từ `model_runtime.py`, xử lý local trước khi gọi OCR từ xa, rồi lưu kết quả và trả DTO. Job video dùng hàng đợi trong bộ nhớ hoặc Redis theo `REDIS_URL`; luồng web `fast` chỉ đọc biển cục bộ. [Điều kiện gọi và dữ liệu OCR từ xa](docs/cloud_ocr.md)
 
 ## Cài đặt
 
@@ -242,9 +240,7 @@ Có thể chạy hai dịch vụ mặc định bằng `docker compose -f deploy/
 
 Trên máy Windows chạy CPU, nếu phân tích video trong backend Docker chậm, có thể giữ frontend Docker và chạy backend bằng Python trong `venv` trên máy chủ: dừng container `alpr_backend` để nhường cổng 8000, rồi chạy lệnh Terminal 1 ở trên. Frontend tại `localhost:3000` vẫn gọi `localhost:8000`; backend native dùng cùng `.env`, `data/` và `models/`. Trước khi khởi động lại backend Docker, dừng tiến trình Python đang giữ cổng 8000. Số đo với hai clip mẫu và giới hạn của cách này nằm trong [tài liệu video](docs/video_onnx.md#ket-qua-do-tren-may-windows).
 
-File [deploy/docker-compose.prod.yml](deploy/docker-compose.prod.yml) là cấu hình riêng cho sơ đồ phân tán: Nginx, backend, frontend, worker, PostgreSQL, Redis và MinIO. Trước khi chạy, chuẩn bị trọng số trong `models/`, tệp `.env`, chứng chỉ TLS và các biến `PUBLIC_ORIGIN`, `ALPR_TLS_CERT_PATH`, `ALPR_TLS_KEY_PATH`, `ALPR_DATABASE_URL`, `POSTGRES_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` (tùy chọn `ALPR_S3_BUCKET`). `ALPR_DATABASE_URL` phải trỏ tới service `db` và dùng đúng mật khẩu PostgreSQL. Backend và worker chạy với cookie Secure, chờ kiểm tra sức khỏe trước khi Nginx nhận truy cập; Redis bật AOF để lưu hàng đợi qua lần khởi động lại. Worker nằm trên mạng riêng với backend và mạng dữ liệu, không ở mạng của proxy/frontend. MinIO và mc được build từ binary phát hành chính thức có ghim SHA256 trong `deploy/minio/`. Kiểm tra bằng `docker compose -f deploy/docker-compose.prod.yml config --quiet`, sau đó chạy `docker compose -f deploy/docker-compose.prod.yml up --build -d`. Docker image frontend dùng `next/font/google` nên máy build cần truy cập Google Fonts; nếu mạng không cho phép, cần chuyển sang font lưu trong dự án. Bài kiểm thử tự động toàn stack tại [production_stack_smoke.md](docs/results/production_stack_smoke.md) đã đạt với chứng chỉ và thông tin đăng nhập tạm; điều này chưa thay cho kiểm thử tải và bảo mật trên môi trường triển khai thật.
-
-Trên Windows có PowerShell 7 và Docker Desktop, chạy `pwsh -File scripts/smoke_prod_stack.ps1` để dựng một project Compose cô lập, kiểm tra các luồng chính rồi tự xóa container, volume và chứng chỉ kiểm thử.
+Kiểm tra cấu hình Docker bằng `docker compose -f deploy/docker-compose.yml config --quiet`, sau đó khởi chạy bằng `docker compose -f deploy/docker-compose.yml --env-file .env up --build -d`. Docker image frontend dùng `next/font/google` nên máy build cần truy cập Google Fonts; nếu mạng không cho phép, cần chuyển sang font lưu trong dự án.
 
 ## API hiện hành
 
@@ -299,7 +295,7 @@ Tập ảnh kèm repository hiện có 40 ảnh tổng hợp (`tests/fixtures/te
 | Tra script kỹ thuật | [scripts/README.md](scripts/README.md) |
 | Cài model | [models/weights_readme.txt](models/weights_readme.txt) |
 | Quản lý tài khoản seed và secret | [docs/security.md](docs/security.md) |
-| Hiểu dữ liệu gửi qua NineRouter | [docs/cloud_ocr.md](docs/cloud_ocr.md) |
+| Hiểu dữ liệu OCR gửi ra ngoài | [docs/cloud_ocr.md](docs/cloud_ocr.md) |
 | Cấu hình và đánh giá video | [docs/video_onnx.md](docs/video_onnx.md) |
 | Chạy test và kiểm tra frontend | [tests/TESTING.md](tests/TESTING.md) |
 | Đo thao tác ứng dụng hoặc độ chính xác ảnh | [tests/benchmark/README.md](tests/benchmark/README.md), [tests/benchmark/ACCURACY.md](tests/benchmark/ACCURACY.md) |

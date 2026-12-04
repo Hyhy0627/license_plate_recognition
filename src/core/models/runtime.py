@@ -61,16 +61,10 @@ class LocalModelRuntime:
         return PlateOCREngine(engine_type=settings.OCR_ENGINE)
 
     def video_engines(self) -> tuple[LicensePlateDetector, VideoPlateOCR]:
-        from src.core.video.models import VideoPlateDetector, VideoPlateOCR
+        from src.core.video.models import VideoPlateOCR
 
-        detector_path = resolve_path(settings.VIDEO_PLATE_MODEL_PATH)
-        if not detector_path.is_file():
-            raise ValueError(f"Thiếu model video: {detector_path}. {MODEL_SETUP_HINT}")
         ocr_paths = sequence_model_paths()
-        detector = VideoPlateDetector(str(detector_path), conf_threshold=0.25)
-        if detector.model is None:
-            raise ValueError("Không nạp được model phát hiện biển số video.")
-        return detector, VideoPlateOCR(*ocr_paths)
+        return self.image_detector(), VideoPlateOCR(*ocr_paths)
 
 
 def create_model_runtime(backend: str = "local") -> ModelRuntime:

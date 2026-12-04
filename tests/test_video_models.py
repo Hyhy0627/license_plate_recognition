@@ -42,8 +42,8 @@ def test_missing_models_explain_setup_without_silently_switching_engine(tmp_path
     get_video_engines.cache_clear()
     try:
         with patch("src.services.model_runtime.settings.VIDEO_ENGINE", "onnx"), \
-             patch("src.services.model_runtime.settings.VIDEO_PLATE_MODEL_PATH", str(tmp_path / "missing.pt")):
-            with pytest.raises(ValueError, match="setup_video_models.py"):
+             patch("src.core.models.runtime.settings.YOLO_MODEL_PATH", str(tmp_path / "missing.pt")):
+            with pytest.raises(RuntimeError, match="download_models.py"):
                 get_video_engines()
     finally:
         get_video_engines.cache_clear()

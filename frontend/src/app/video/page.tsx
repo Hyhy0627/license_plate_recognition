@@ -165,10 +165,10 @@ function VideoWorkspace() {
           <div className="video-stats"><div><strong>{result.tracks.length}</strong><span>{showAllTracks ? "ID theo vết" : "ID có biển số"}</span></div><div><strong>{formatTime(result.duration)}</strong><span>Thời lượng</span></div></div>
           {result.tracks.length ? <div className="video-track-list">{result.tracks.map(trackButton)}</div>
             : <p className="video-results-empty">{showAllTracks ? "Chưa theo vết được phương tiện nào trong video này." : "Chưa đọc được biển số nào trong video này. Hãy thử video có biển số rõ hơn."}</p>}
-          {result.ninerouter?.status === "available" && <p className="video-result-note">9Router đã kiểm tra {result.ninerouter.attempts} ID chưa đọc được và đọc thêm {result.ninerouter.recognized} biển.</p>}
-          {result.ninerouter?.status === "unavailable" && <p className="video-result-note">9Router chưa kết nối; video chỉ dùng OCR cục bộ.</p>}
-          {result.ninerouter?.status === "disabled" && <p className="video-result-note">9Router chưa được bật trong cấu hình OCR.</p>}
-          {result.ninerouter?.status === "error" && <p className="video-result-note">9Router đã thử {result.ninerouter.attempts} ID nhưng gặp lỗi kết nối hoặc hết thời gian chờ.</p>}
+          {result.gemini?.status === "available" && <p className="video-result-note">Gemini đã đọc {result.gemini.attempts} xe và nhận diện được {result.gemini.recognized} biển.</p>}
+          {result.gemini?.status === "unavailable" && <p className="video-result-note">Gemini chưa kết nối; video dùng kết quả OCR cục bộ.</p>}
+          {result.gemini?.status === "disabled" && <p className="video-result-note">Chưa cấu hình Gemini API key; video dùng kết quả OCR cục bộ.</p>}
+          {result.gemini?.status === "error" && <p className="video-result-note">Gemini gặp lỗi khi đọc biển; video dùng kết quả OCR cục bộ nếu có.</p>}
           <p className="video-result-note">Một xe có thể mang nhiều ID khi camera di chuyển. Biển đọc được cần đối chiếu với hình ảnh gốc trước khi sử dụng.</p>
         </> : <div className="video-results-empty"><ScanLine size={36} aria-hidden="true" /><strong>Kết quả sẽ xuất hiện ở đây</strong><p>Sau khi phân tích, chọn một xe trong danh sách để chuyển đến thời điểm xe xuất hiện.</p></div>}
       </aside>
