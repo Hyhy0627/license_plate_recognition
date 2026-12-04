@@ -2,7 +2,8 @@
 
 Ứng dụng web nhận diện biển số từ ảnh và video tải lên, theo vết phương tiện và lưu lịch sử nhận diện ảnh theo tài khoản. Cấu hình chạy mặc định gồm FastAPI, Next.js, SQLite và lưu trữ cục bộ. Mã cũng hỗ trợ PostgreSQL, S3/MinIO, Redis và worker nhận diện riêng khi cấu hình các dịch vụ đó.
 
-## Hướng dẫn xem nhanh mã nguồn (Dành cho Giảng viên)
+## Hướng dẫn xem nhanh mã nguồn
+
 
 | Nội dung cần xem | Đường dẫn | Mô tả ngắn |
 |---|---|---|
